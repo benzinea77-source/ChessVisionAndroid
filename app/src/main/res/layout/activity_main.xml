@@ -11,7 +11,7 @@
    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="● LOCAL ENGINE" android:textColor="#FFA3E635" android:textSize="9sp" android:textStyle="bold"/>
   </LinearLayout>
   <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="YOUR NEXT MOVE" android:textColor="#FFA3E635" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.18"/>
-  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="See the board.&#10;Find the move." android:textColor="#FFF8FAFC" android:textSize="34sp" android:textStyle="bold" android:lineSpacingMultiplier="0.94" android:paddingTop="8dp"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="See the board. Find the move." android:textColor="#FFF8FAFC" android:textSize="34sp" android:textStyle="bold" android:lineSpacingMultiplier="0.94" android:paddingTop="8dp"/>
   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Live screen analysis with a floating arrow overlay and on-device Stockfish." android:textColor="#FF94A3B8" android:textSize="13sp" android:paddingTop="8dp" android:paddingBottom="22dp"/>
   <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="17dp" android:background="#FF151A23">
    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="01  ·  YOUR SIDE" android:textColor="#FFA3E635" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.12"/>
