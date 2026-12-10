@@ -144,15 +144,10 @@ public class PieceClassifier {
         for (int r = 0; r < 8; r++) {
             for (int f = 0; f < 8; f++) {
                 int idx = r * 8 + f;
-                if (previousFrame != null && previousLabels != null) {
-                    float fd = SquareSampler.lumDistance(
-                            samples[idx].feature, previousFrame[idx].feature);
-                    if (fd < frameChangeThreshold) {
-                        grid[r][f] = previousLabels[idx];
-                        continue;
-                    }
-                }
-                grid[r][f] = classifyOne(samples[idx], r, f);
+                char previous = previousLabels == null ? '.' : previousLabels[idx];
+                // Always classify the live square. The previous-frame shortcut
+                // could preserve stale piece labels on visually similar themes.
+                grid[r][f] = classifyOne(samples[idx], r, f, previous);
             }
         }
         return grid;
@@ -193,26 +188,36 @@ public class PieceClassifier {
         return o;
     }
 
-    private char classifyOne(SquareSampler.Sample s, int r, int f) {
-        if (s.edgeEnergy < pieceColorThreshold) return '.';
-
-        float distWhite = Math.abs(s.meanLum - whitePieceLumAvg);
-        float distBlack = Math.abs(s.meanLum - blackPieceLumAvg);
-        boolean isWhitePiece = distWhite < distBlack;
+    private char classifyOne(SquareSampler.Sample s, int r, int f, char previous) {
+        if (templates == null || labels == null) return previous;
 
         boolean light = ((r + f) & 1) == 0;
-        float best = Float.MAX_VALUE;
-        char bestC = isWhitePiece ? 'P' : 'p';
+        float bestEmpty = Float.MAX_VALUE;
+        float bestPiece = Float.MAX_VALUE;
+        char bestPieceLabel = '.';
+
+        // Compare occupied and empty templates of the same square colour.
+        // This avoids a global edge threshold on photographic board themes.
         for (int i = 0; i < templates.length; i++) {
-            char tc = labels[i];
-            if (tc == '.') continue;
-            if (Character.isUpperCase(tc) != isWhitePiece) continue;
-            boolean tplLight = (((i / 8) + (i % 8)) & 1) == 0;
-            if (tplLight != light) continue;
+            boolean templateLight = ((((i / 8) + (i % 8)) & 1) == 0);
+            if (templateLight != light) continue;
             float d = SquareSampler.lumDistance(s.feature, templates[i].feature);
-            if (d < best) { best = d; bestC = tc; }
+            char label = labels[i];
+            if (label == '.') {
+                if (d < bestEmpty) bestEmpty = d;
+            } else if (d < bestPiece) {
+                bestPiece = d;
+                bestPieceLabel = label;
+            }
         }
-        return bestC;
+
+        if (bestEmpty == Float.MAX_VALUE || bestPiece == Float.MAX_VALUE) return previous;
+
+        // A clear live change overrides the previous label. Ambiguous squares
+        // retain the last confirmed value to avoid flicker from highlights/arrows.
+        if (bestPiece < bestEmpty * 0.94f) return bestPieceLabel;
+        if (bestEmpty < bestPiece * 0.94f) return '.';
+        return previous;
     }
 
     public synchronized void reset() {
