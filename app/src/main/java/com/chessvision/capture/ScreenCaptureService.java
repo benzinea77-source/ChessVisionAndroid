@@ -623,20 +623,27 @@ public class ScreenCaptureService extends Service {
         if (pixelStride != 4 || rowStride < pixelStride * w) {
             throw new IllegalStateException("Unsupported screen frame layout");
         }
-        int bitmapW = rowStride / pixelStride;
+        int bitmapW = (rowStride + pixelStride - 1) / pixelStride;
         if (bitmapW < w) throw new IllegalStateException("Invalid screen frame stride");
 
         Bitmap raw = Bitmap.createBitmap(bitmapW, h, Bitmap.Config.ARGB_8888);
+        int outputRowBytes = bitmapW * pixelStride;
+        int requiredInput = rowStride * (h - 1) + pixelStride * w;
         buf.rewind();
-        int requiredBytes = rowStride * h;
-        if (buf.remaining() < requiredBytes) {
+        if (buf.remaining() < requiredInput) {
             raw.recycle();
             throw new IllegalStateException("Incomplete screen frame buffer");
         }
-        int oldLimit = buf.limit();
-        buf.limit(buf.position() + requiredBytes);
-        raw.copyPixelsFromBuffer(buf);
-        buf.limit(oldLimit);
+        ByteBuffer packed = ByteBuffer.allocate(outputRowBytes * h);
+        byte[] row = new byte[outputRowBytes];
+        for (int y = 0; y < h; y++) {
+            java.util.Arrays.fill(row, (byte) 0);
+            int bytesToRead = y == h - 1 ? pixelStride * w : rowStride;
+            buf.get(row, 0, bytesToRead);
+            packed.put(row);
+        }
+        packed.flip();
+        raw.copyPixelsFromBuffer(packed);
         if (bitmapW != w) {
             Bitmap cropped = Bitmap.createBitmap(raw, 0, 0, w, h);
             raw.recycle();
