@@ -5,5 +5,5 @@
 <string name="status_idle">Ready when you are</string><string name="status_running">Screen capture active. Switch to your chess game.</string>
 <string name="notif_channel">Chess Vision screen analysis</string><string name="notif_title">Chess Vision is analysing</string><string name="notif_text">Tap Stop in the floating panel to end screen capture</string>
 <string name="how_it_works">FIRST SESSION SETUP</string>
-<string name="how_it_works_body">1. Choose the colour you play as.&#10;2. Open your bot game at the starting position.&#10;3. Enable the floating overlay permission.&#10;4. Start screen analysis and approve Android's screen-capture prompt.&#10;5. Keep the full board visible. The app calibrates piece patterns from the starting position.&#10;6. The floating panel shows status and arrows on your turn.&#10;7. Recalibrate if you change board theme, orientation, or colour.</string>
+<string name="how_it_works_body">1. Choose your colour.  2. Open a bot game at the starting position.  3. Enable overlay.  4. Start screen analysis and approve the capture prompt.  5. Keep the full board visible for calibration.  6. Arrows appear on your turn.  7. Recalibrate after theme, orientation, or colour changes.</string>
 </resources>
