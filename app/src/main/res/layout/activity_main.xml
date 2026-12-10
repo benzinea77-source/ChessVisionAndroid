@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+ android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="#FF0B0D12">
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="22dp">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:paddingTop="12dp" android:paddingBottom="22dp">
+   <TextView android:layout_width="48dp" android:layout_height="48dp" android:gravity="center" android:text="CV" android:textStyle="bold" android:textSize="17sp" android:textColor="#FF111827" android:background="#FFA3E635"/>
+   <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:paddingStart="13dp">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="CHESS VISION" android:textColor="#FFF8FAFC" android:textSize="19sp" android:textStyle="bold" android:letterSpacing="0.12"/>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/tagline" android:textColor="#FF94A3B8" android:textSize="9sp" android:letterSpacing="0.08"/>
+   </LinearLayout>
+   <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="● LOCAL ENGINE" android:textColor="#FFA3E635" android:textSize="9sp" android:textStyle="bold"/>
+  </LinearLayout>
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="YOUR NEXT MOVE" android:textColor="#FFA3E635" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.18"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="See the board.\nFind the move." android:textColor="#FFF8FAFC" android:textSize="34sp" android:textStyle="bold" android:lineSpacingMultiplier="0.94" android:paddingTop="8dp"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Live screen analysis with a floating arrow overlay and on-device Stockfish." android:textColor="#FF94A3B8" android:textSize="13sp" android:paddingTop="8dp" android:paddingBottom="22dp"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="17dp" android:background="#FF151A23">
+   <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="01  ·  YOUR SIDE" android:textColor="#FFA3E635" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.12"/>
+   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Which pieces are yours?" android:textColor="#FFF8FAFC" android:textSize="17sp" android:textStyle="bold" android:paddingTop="6dp"/>
+   <RadioGroup android:id="@+id/sideGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingTop="7dp">
+    <RadioButton android:id="@+id/sideWhite" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="White" android:textColor="#FFF8FAFC" android:checked="true" android:buttonTint="#FFA3E635"/>
+    <RadioButton android:id="@+id/sideBlack" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Black" android:textColor="#FFF8FAFC" android:paddingStart="24dp" android:buttonTint="#FFA3E635"/>
+   </RadioGroup>
+  </LinearLayout>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="17dp" android:layout_marginTop="12dp" android:background="#FF151A23">
+   <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="02  ·  PERMISSIONS" android:textColor="#FFA3E635" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.12"/>
+   <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Allow Chess Vision to show arrows above your game and capture the screen while the session is active." android:textColor="#FF94A3B8" android:textSize="12sp" android:paddingTop="7dp" android:paddingBottom="10dp"/>
+   <Button android:id="@+id/btnOverlay" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/grant_overlay" android:textColor="#FFE2E8F0" android:backgroundTint="#FF293241"/>
+  </LinearLayout>
+  <Button android:id="@+id/btnStart" android:layout_width="match_parent" android:layout_height="56dp" android:layout_marginTop="14dp" android:text="@string/start" android:textColor="#FF10150A" android:textStyle="bold" android:letterSpacing="0.06" android:backgroundTint="#FFA3E635"/>
+  <Button android:id="@+id/btnStop" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="7dp" android:text="@string/stop" android:textColor="#FFFFE4E6" android:enabled="false" android:backgroundTint="#FF7F1D1D"/>
+  <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/status_idle" android:textColor="#FFA3E635" android:textSize="12sp" android:paddingTop="12dp" android:paddingBottom="8dp"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="17dp" android:layout_marginTop="10dp" android:background="#FF151A23">
+   <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="03  ·  ENGINE SETTINGS" android:textColor="#FFA3E635" android:textSize="10sp" android:textStyle="bold" android:letterSpacing="0.12"/>
+   <TextView android:id="@+id/thinkLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Think time: 1500 ms" android:textColor="#FFF8FAFC" android:textSize="13sp" android:paddingTop="10dp"/>
+   <SeekBar android:id="@+id/thinkBar" android:layout_width="match_parent" android:layout_height="wrap_content" android:progressTint="#FFA3E635" android:thumbTint="#FFA3E635"/>
+   <TextView android:id="@+id/multiPvLabel" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Arrows to show: 3" android:textColor="#FFF8FAFC" android:textSize="13sp" android:paddingTop="12dp"/>
+   <SeekBar android:id="@+id/multiPvBar" android:layout_width="match_parent" android:layout_height="wrap_content" android:progressTint="#FFA3E635" android:thumbTint="#FFA3E635"/>
+  </LinearLayout>
+  <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/how_it_works" android:textColor="#FFF8FAFC" android:textSize="15sp" android:textStyle="bold" android:paddingTop="24dp"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/how_it_works_body" android:textColor="#FF94A3B8" android:textSize="12sp" android:lineSpacingExtra="5dp" android:paddingTop="8dp" android:paddingBottom="22dp"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Companion analyzer for bot games. Piece recognition may need recalibration after theme or board changes." android:textColor="#FF64748B" android:textSize="10sp" android:paddingTop="12dp"/>
+ </LinearLayout>
+</ScrollView>

@@ -1,19 +1,37 @@
 # Chess Vision Android
 
-A polished Android companion for analysing chess positions against bots.
+A native Android screen-analysis companion for chess games against bots. It uses Android MediaProjection, a floating overlay, on-device board detection, starting-position calibration, and Stockfish 18.
 
-## Features in this build
-- Interactive chessboard with legal move highlighting
-- Move history, undo, new game and board flip
-- FEN import and copy
-- Bundled Stockfish 19 lite single-threaded WebAssembly engine
-- Local analysis with three principal variations and evaluation display
-- Dark mobile-first interface
+## Implemented
+- Android screen capture through a foreground MediaProjection service.
+- Floating panel with pause, stop, side selection, and recalibration.
+- Board detection from the captured screen.
+- Starting-position calibration using the visible board theme and piece patterns.
+- Position tracking and Stockfish 18 best-move search.
+- Three coloured move arrows over the board, shown when it is the selected side's turn.
+- Adjustable engine think time and number of displayed lines.
+- ARM64 and ARMv7 debug APK builds.
 
-## Important limitation
-This version does **not** automatically detect the Chess.com board, read another app's screen, or draw a floating overlay over Chess.com. To analyse a bot game, mirror the moves on this board or paste a FEN position, then tap **Analyse Position**.
+## Accuracy limits
+The detector and piece classifier are heuristic, not a trained neural network. The adapted MIT-licensed implementation documents occasional piece-type confusion in midgame positions, especially when same-colour pieces have similar visual features. A misread piece can produce a wrong recommendation. Treat arrows as hints, verify the board, and recalibrate if you change board theme, orientation, or colour.
 
-## Build
-GitHub Actions downloads the open-source chess rules library and Stockfish 19 lite engine, builds the debug APK, and uploads `chess-vision-debug-apk` as an artifact.
+The app expects the board to be at the normal starting position when first calibrated. It does not claim perfect recognition of arbitrary midgame positions. It does not make moves for you.
 
-Stockfish.js is distributed under GPL-3.0. Its license is included in the APK assets. See https://github.com/nmrugg/stockfish.js.
+## First use
+1. Install the ARM64 APK on a modern Android phone.
+2. Open Chess Vision and choose White or Black.
+3. Enable the floating overlay permission.
+4. Open your bot game at its initial position.
+5. Tap Start Screen Analysis and approve Android's screen-capture prompt.
+6. Keep the full board visible. Wait for the floating panel to report calibration.
+7. On your turn, the app displays candidate arrows. Pause or stop using the panel.
+
+If calibration fails, make sure the entire board is visible and not covered by a dialog. Confirm the selected colour matches the side shown at the bottom of the board.
+
+## Build and verification
+GitHub Actions downloads official Stockfish 18 Android binaries, verifies their SHA-256 checksums, runs JVM unit tests, builds both ABI APKs, and uploads them as artifacts. The ARM64 artifact is intended for most current Android phones.
+
+## Credits and licenses
+The screen capture, board detector, piece classifier, overlay, and Stockfish bridge are adapted from [OpenCheps](https://github.com/Sethdsai/opencheps), used under its MIT license. Copyright remains with the original contributors; see [LICENSE](LICENSE).
+
+Stockfish is distributed under GPL-3.0. Its official Android binary is fetched during CI from [official Stockfish releases](https://github.com/official-stockfish/Stockfish/releases).

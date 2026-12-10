@@ -1,0 +1,1 @@
+Stockfish Android binaries are downloaded during GitHub Actions from official Stockfish release sf_18, SHA-256 verified, and copied into ABI-specific libstockfish.so paths. The binaries are not checked into this repository.

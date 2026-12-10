@@ -1,0 +1,9 @@
+<resources>
+<string name="app_name">Chess Vision</string><string name="tagline">LIVE SCREEN ANALYSIS  •  STOCKFISH 18</string>
+<string name="start">START SCREEN ANALYSIS</string><string name="stop">STOP SESSION</string>
+<string name="grant_overlay">ENABLE FLOATING OVERLAY</string><string name="overlay_granted">OVERLAY PERMISSION ENABLED ✓</string>
+<string name="status_idle">Ready when you are</string><string name="status_running">Screen capture active. Switch to your chess game.</string>
+<string name="notif_channel">Chess Vision screen analysis</string><string name="notif_title">Chess Vision is analysing</string><string name="notif_text">Tap Stop in the floating panel to end screen capture</string>
+<string name="how_it_works">FIRST SESSION SETUP</string>
+<string name="how_it_works_body">1. Choose the colour you play as.\n2. Open your bot game at the starting position.\n3. Enable the floating overlay permission.\n4. Start screen analysis and approve Android's screen-capture prompt.\n5. Keep the full board visible. The app calibrates piece patterns from the starting position.\n6. The floating panel shows status and arrows on your turn.\n7. Recalibrate if you change board theme, orientation, or colour.</string>
+</resources>
