@@ -80,35 +80,78 @@ public class StockfishEngine {
         boolean[] mateByIdx = new boolean[multiPv + 1];
 
         String line;
-        while ((line = out.readLine()) != null) {
-            if (line.startsWith("bestmove")) break;
-            if (!line.startsWith("info ") || !line.contains(" pv ")) continue;
-            int idx = 1; int cp = 0; boolean mate = false;
-            String[] tok = line.split("\\s+");
-            String pvMove = null;
-            for (int i = 0; i < tok.length - 1; i++) {
-                switch (tok[i]) {
-                    case "multipv": idx = parseSafe(tok[i + 1], 1); break;
-                    case "cp":      cp  = parseSafe(tok[i + 1], 0); break;
-                    case "mate":    int m = parseSafe(tok[i + 1], 0);
-                                    mate = true;
-                                    cp = m > 0 ? 100000 - m : -100000 - m;
-                                    break;
-                    case "pv":      pvMove = tok[i + 1]; break;
-                    default: break;
+        String bestMove = null;
+        boolean receivedBestMove = false;
+        long deadline = System.currentTimeMillis() + Math.max(8000L, movetimeMs + 7000L);
+        while (System.currentTimeMillis() < deadline) {
+            if (out.ready()) {
+                line = out.readLine();
+                if (line == null) throw new IllegalStateException("Stockfish output closed");
+                if (line.startsWith("bestmove")) {
+                    String[] bestTokens = line.trim().split("\\s+");
+                    if (bestTokens.length > 1) bestMove = bestTokens[1];
+                    receivedBestMove = true;
+                    break;
                 }
+                if (!line.startsWith("info ") || !line.contains(" pv ")) continue;
+                int idx = 1; int cp = 0; boolean mate = false;
+                String[] tok = line.split("\\s+");
+                String pvMove = null;
+                for (int i = 0; i < tok.length - 1; i++) {
+                    switch (tok[i]) {
+                        case "multipv": idx = parseSafe(tok[i + 1], 1); break;
+                        case "cp":      cp  = parseSafe(tok[i + 1], 0); break;
+                        case "mate":    int m = parseSafe(tok[i + 1], 0);
+                                        mate = true;
+                                        cp = m > 0 ? 100000 - m : -100000 - m;
+                                        break;
+                        case "pv":      pvMove = tok[i + 1]; break;
+                        default: break;
+                    }
+                }
+                if (isUciMove(pvMove) && idx >= 1 && idx <= multiPv) {
+                    bestByIdx[idx] = pvMove;
+                    cpByIdx[idx] = cp;
+                    mateByIdx[idx] = mate;
+                }
+            } else {
+                if (proc == null || !proc.isAlive()) {
+                    ready = false;
+                    throw new IllegalStateException("Stockfish process exited during search");
+                }
+                Thread.sleep(8L);
             }
-            if (pvMove != null && idx >= 1 && idx <= multiPv) {
-                bestByIdx[idx] = pvMove;
-                cpByIdx[idx] = cp;
-                mateByIdx[idx] = mate;
+        }
+        if (!receivedBestMove) {
+            try { send("stop"); } catch (Exception ignored) {}
+            long stopDeadline = System.currentTimeMillis() + 2000L;
+            while (System.currentTimeMillis() < stopDeadline && proc != null && proc.isAlive()) {
+                if (out.ready()) {
+                    line = out.readLine();
+                    if (line == null) break;
+                    if (line.startsWith("bestmove")) {
+                        String[] bestTokens = line.trim().split("\\s+");
+                        if (bestTokens.length > 1) bestMove = bestTokens[1];
+                        receivedBestMove = true;
+                        break;
+                    }
+                } else Thread.sleep(8L);
             }
+        }
+        if (!receivedBestMove) {
+            ready = false;
+            throw new java.util.concurrent.TimeoutException("Stockfish did not return bestmove");
         }
         List<Pv> result = new ArrayList<>();
         for (int i = 1; i <= multiPv; i++) {
             if (bestByIdx[i] != null) result.add(new Pv(bestByIdx[i], cpByIdx[i], mateByIdx[i]));
         }
+        if (result.isEmpty() && isUciMove(bestMove)) result.add(new Pv(bestMove, 0, false));
         return result;
+    }
+
+    private boolean isUciMove(String s) {
+        return s != null && s.matches("[a-h][1-8][a-h][1-8][qrbn]?");
     }
 
     private int parseSafe(String s, int dflt) {
