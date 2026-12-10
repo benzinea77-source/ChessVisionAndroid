@@ -60,14 +60,20 @@ public class PieceClassifier {
             }
         }
 
-        if (minOccupiedEdge < maxEmptyEdge * 1.5f) {
-            Log.i(TAG, "bootstrap reject: minOccupied=" + minOccupiedEdge
-                    + " maxEmpty=" + maxEmptyEdge);
+        // Do not reject a valid starting board just because its square texture is busy.
+        // Many Chess.com themes use photographic/cloud backgrounds, which raise the
+        // edge energy of empty squares and make the old 1.5x gate reject calibration.
+        if (!Float.isFinite(minOccupiedEdge) || minOccupiedEdge <= 0f
+                || !Float.isFinite(maxEmptyEdge) || maxEmptyEdge < 0f) {
+            Log.i(TAG, "bootstrap reject: invalid edge statistics");
             return false;
         }
 
         emptyEdgeMax = maxEmptyEdge;
         occupiedEdgeMin = minOccupiedEdge;
+        // Use a conservative midpoint. The starting position labels are known, so
+        // the first frames stay anchored to the calibrated board rather than being
+        // re-guessed from square texture.
         pieceColorThreshold = (maxEmptyEdge + minOccupiedEdge) * 0.5f;
 
         float topLumSum = 0, botLumSum = 0;
