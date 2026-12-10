@@ -130,7 +130,9 @@ public class ScreenCaptureService extends Service {
                 panelStatus("Engine ready · playing as " + userSide);
             } catch (Exception e) {
                 Log.e(TAG, "engine start failed", e);
-                panelStatus("Engine error: " + e.getMessage());
+                engineReady = false;
+                panelStatus("Engine startup failed · retrying");
+                scheduleEngineRestart();
             }
         });
 
@@ -618,11 +620,23 @@ public class ScreenCaptureService extends Service {
         int w = image.getWidth();
         int h = image.getHeight();
         int rowPadding = rowStride - pixelStride * w;
-        int bitmapW = w + rowPadding / pixelStride;
+        if (pixelStride != 4 || rowStride < pixelStride * w) {
+            throw new IllegalStateException("Unsupported screen frame layout");
+        }
+        int bitmapW = rowStride / pixelStride;
+        if (bitmapW < w) throw new IllegalStateException("Invalid screen frame stride");
 
         Bitmap raw = Bitmap.createBitmap(bitmapW, h, Bitmap.Config.ARGB_8888);
         buf.rewind();
+        int requiredBytes = rowStride * h;
+        if (buf.remaining() < requiredBytes) {
+            raw.recycle();
+            throw new IllegalStateException("Incomplete screen frame buffer");
+        }
+        int oldLimit = buf.limit();
+        buf.limit(buf.position() + requiredBytes);
         raw.copyPixelsFromBuffer(buf);
+        buf.limit(oldLimit);
         if (bitmapW != w) {
             Bitmap cropped = Bitmap.createBitmap(raw, 0, 0, w, h);
             raw.recycle();
