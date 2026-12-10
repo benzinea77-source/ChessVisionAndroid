@@ -118,24 +118,6 @@
     </LinearLayout>
 
     <TextView
-        android:id="@+id/panelAutoPlay"
-        android:text="AUTO PLAY: OFF"
-        android:textColor="#FFCCCCCC"
-        android:textSize="10sp"
-        android:textStyle="bold"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp"
-        android:paddingTop="6dp"
-        android:paddingBottom="6dp"
-        android:layout_marginTop="6dp"
-        android:background="@drawable/pill_unselected"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:clickable="true"
-        android:focusable="true"
-        android:contentDescription="Toggle optional auto play" />
-
-    <TextView
         android:id="@+id/panelEval"
         android:text=""
         android:textColor="#FFFFEB3B"
