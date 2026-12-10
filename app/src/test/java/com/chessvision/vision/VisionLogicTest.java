@@ -52,7 +52,7 @@ public class VisionLogicTest {
     @Test public void adjacentKingsAreRejected() {
         char[][] position = start();
         position[0][4] = '.';
-        position[1][4] = 'k';
+        position[6][4] = 'k';
         assertFalse(FenBuilder.validate(position).ok);
     }
 }
