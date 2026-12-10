@@ -85,6 +85,10 @@ public class ScreenCaptureService extends Service {
     private String lastEngineFen = "";
     private String lastDisplayedArrowFen = "";
     private int lostBoardCount = 0;
+    private boolean whiteKingSide = true, whiteQueenSide = true;
+    private boolean blackKingSide = true, blackQueenSide = true;
+    private String enPassantTarget = "-";
+    private int halfmoveClock = 0, fullmoveNumber = 1;
     private BoardDetector.Board lastKnownBoard;
     private List<ArrowOverlayView.Arrow> currentArrows = new ArrayList<>();
 
@@ -192,7 +196,84 @@ public class ScreenCaptureService extends Service {
         }, 400);
     }
 
+    private void resetFenHistory() {
+        whiteKingSide = true;
+        whiteQueenSide = true;
+        blackKingSide = true;
+        blackQueenSide = true;
+        enPassantTarget = "-";
+        halfmoveClock = 0;
+        fullmoveNumber = 1;
+    }
+
+    private String castlingRightsFen() {
+        StringBuilder rights = new StringBuilder();
+        if (whiteKingSide) rights.append('K');
+        if (whiteQueenSide) rights.append('Q');
+        if (blackKingSide) rights.append('k');
+        if (blackQueenSide) rights.append('q');
+        return rights.length() == 0 ? "-" : rights.toString();
+    }
+
+    private char[][] canonicalGrid(char[][] grid) {
+        return classifier != null && classifier.bootstrapSide() == Side.BLACK
+                ? FenBuilder.flip(grid) : grid;
+    }
+
+    private void updateFenHistory(char[][] beforeScreen, char[][] afterScreen, Side mover) {
+        if (beforeScreen == null || afterScreen == null || mover == null) return;
+        char[][] before = canonicalGrid(beforeScreen);
+        char[][] after = canonicalGrid(afterScreen);
+        boolean white = mover == Side.WHITE;
+        int fromR = -1, fromF = -1, toR = -1, toF = -1;
+        int fromCount = 0, toCount = 0;
+        boolean pawnMove = false, capture = false;
+
+        for (int r = 0; r < 8; r++) for (int file = 0; file < 8; file++) {
+            char oldPiece = before[r][file] == 0 ? '.' : before[r][file];
+            char newPiece = after[r][file] == 0 ? '.' : after[r][file];
+            if (oldPiece == newPiece) continue;
+            if (oldPiece != '.' && Character.isUpperCase(oldPiece) == white) {
+                fromR = r; fromF = file; fromCount++;
+                if (Character.toLowerCase(oldPiece) == 'p') pawnMove = true;
+                if (oldPiece == 'K') { whiteKingSide = false; whiteQueenSide = false; }
+                if (oldPiece == 'k') { blackKingSide = false; blackQueenSide = false; }
+                if (oldPiece == 'R') {
+                    if (r == 7 && file == 0) whiteQueenSide = false;
+                    if (r == 7 && file == 7) whiteKingSide = false;
+                }
+                if (oldPiece == 'r') {
+                    if (r == 0 && file == 0) blackQueenSide = false;
+                    if (r == 0 && file == 7) blackKingSide = false;
+                }
+            }
+            if (newPiece != '.' && Character.isUpperCase(newPiece) == white) {
+                toR = r; toF = file; toCount++;
+            }
+            if (oldPiece != '.' && Character.isUpperCase(oldPiece) != white) capture = true;
+            if ((oldPiece == 'R' && r == 7 && (file == 0 || file == 7))
+                    || (oldPiece == 'r' && r == 0 && (file == 0 || file == 7))) {
+                if (oldPiece == 'R') {
+                    if (r == 7 && file == 0) whiteQueenSide = false;
+                    if (r == 7 && file == 7) whiteKingSide = false;
+                } else {
+                    if (r == 0 && file == 0) blackQueenSide = false;
+                    if (r == 0 && file == 7) blackKingSide = false;
+                }
+            }
+        }
+
+        enPassantTarget = "-";
+        if (pawnMove && fromCount == 1 && toCount == 1 && Math.abs(toR - fromR) == 2) {
+            int middleRank = 8 - ((fromR + toR) / 2);
+            enPassantTarget = "abcdefgh".charAt(fromF) + Integer.toString(middleRank);
+        }
+        halfmoveClock = pawnMove || capture ? 0 : halfmoveClock + 1;
+        if (!white) fullmoveNumber++;
+    }
+
     private void resetGameState() {
+        resetFenHistory();
         confirmedGrid = null;
         candidateGrid = null;
         candidateRepeats = 0;
@@ -272,6 +353,7 @@ public class ScreenCaptureService extends Service {
                 }
                 OverlayService.setBoardFrameColor(0x6600C853);
                 confirmedGrid = startingGridFor(userSide);
+                resetFenHistory();
                 observedStm = Side.WHITE;
                 candidateGrid = null;
                 candidateRepeats = 0;
@@ -328,6 +410,10 @@ public class ScreenCaptureService extends Service {
                     char[][] forced = forceValidGrid(grid);
                     if (forced != null) {
                         confirmedGrid = forced;
+                        whiteKingSide = whiteQueenSide = false;
+                        blackKingSide = blackQueenSide = false;
+                        enPassantTarget = "-";
+                        halfmoveClock = 0;
                         classifier.commitConfirmed(confirmedGrid, bmp, board);
                         observedStm = userSide;
                         candidateGrid = null;
@@ -350,6 +436,7 @@ public class ScreenCaptureService extends Service {
                 return;
             }
 
+            updateFenHistory(confirmedGrid, grid, m.mover);
             confirmedGrid = grid;
             classifier.commitConfirmed(confirmedGrid, bmp, board);
             observedStm = m.mover == Side.WHITE ? Side.BLACK : Side.WHITE;
@@ -391,7 +478,8 @@ public class ScreenCaptureService extends Service {
             panelStatus("Invalid: " + v.reason);
             return;
         }
-        String fen = FenBuilder.build(confirmedGrid, classifier.bootstrapSide(), userSide);
+        String fen = FenBuilder.build(confirmedGrid, classifier.bootstrapSide(), userSide,
+                castlingRightsFen(), enPassantTarget, halfmoveClock, fullmoveNumber);
         if (fen == null) { panelStatus("FEN build failed"); return; }
         if (fen.equals(lastEngineFen) && currentArrows != null && !currentArrows.isEmpty()) {
             repushCurrentArrows(board);
@@ -532,7 +620,8 @@ public class ScreenCaptureService extends Service {
 
     private String fenOf(char[][] grid) {
         if (grid == null) return "";
-        String f = FenBuilder.build(grid, classifier.bootstrapSide(), userSide);
+        String f = FenBuilder.build(grid, classifier.bootstrapSide(), userSide,
+                castlingRightsFen(), enPassantTarget, halfmoveClock, fullmoveNumber);
         return f == null ? "" : f;
     }
 
