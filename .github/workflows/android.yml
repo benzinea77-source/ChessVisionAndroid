@@ -66,14 +66,14 @@ jobs:
       - name: Upload arm64 APK
         uses: actions/upload-artifact@v4
         with:
-          name: chess-vision-arm64-debug
-          path: app/build/outputs/apk/debug/*arm64-v8a*.apk
+          name: chess-vision-1.2.0-arm64
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
       - name: Upload armv7 APK
         uses: actions/upload-artifact@v4
         with:
           name: chess-vision-armv7-debug
-          path: app/build/outputs/apk/debug/*armeabi-v7a*.apk
+          path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
