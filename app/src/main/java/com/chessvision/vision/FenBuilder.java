@@ -11,6 +11,12 @@ public class FenBuilder {
     }
 
     public static String build(char[][] grid, Side bootstrapSide, Side stm) {
+        return build(grid, bootstrapSide, stm, "-", "-", 0, 1);
+    }
+
+    public static String build(char[][] grid, Side bootstrapSide, Side stm,
+                               String castling, String enPassant,
+                               int halfmove, int fullmove) {
         char[][] g = bootstrapSide == Side.BLACK ? flip(grid) : grid;
 
         Validation v = validate(g);
@@ -20,15 +26,19 @@ public class FenBuilder {
         for (int r = 0; r < 8; r++) {
             int run = 0;
             for (int f = 0; f < 8; f++) {
-                char c = g[r][f];
-                if (c == '.' || c == 0) { run++; continue; }
+                char piece = g[r][f];
+                if (piece == '.' || piece == 0) { run++; continue; }
                 if (run > 0) { sb.append(run); run = 0; }
-                sb.append(c);
+                sb.append(piece);
             }
             if (run > 0) sb.append(run);
             if (r < 7) sb.append('/');
         }
-        return sb.toString() + " " + (stm == Side.WHITE ? "w" : "b") + " - - 0 1";
+        String rights = castling == null || castling.isEmpty() ? "-" : castling;
+        String ep = enPassant == null || enPassant.isEmpty() ? "-" : enPassant;
+        return sb + " " + (stm == Side.WHITE ? "w" : "b") + " "
+                + rights + " " + ep + " " + Math.max(0, halfmove)
+                + " " + Math.max(1, fullmove);
     }
 
     public static Validation validate(char[][] g) {
