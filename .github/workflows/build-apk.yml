@@ -1,29 +1,33 @@
 name: Build Chess Vision APK
-
 on:
   workflow_dispatch:
   push:
     branches: [ main ]
-
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Download chess rules and Stockfish engine
+        run: |
+          mkdir -p app/src/main/assets/engine app/src/main/assets/licenses
+          curl -fsSL https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.13.4/chess.min.js -o app/src/main/assets/chess.min.js
+          npm install --prefix .engine stockfish@19.0.1
+          cp .engine/node_modules/stockfish/bin/stockfish-19-lite-single.js app/src/main/assets/engine/
+          cp .engine/node_modules/stockfish/bin/stockfish-19-lite-single.wasm app/src/main/assets/engine/
+          cp .engine/node_modules/stockfish/Copying.txt app/src/main/assets/licenses/Stockfish-GPL-3.0.txt
       - name: Build debug APK
         run: gradle assembleDebug
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: chess-vision-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
