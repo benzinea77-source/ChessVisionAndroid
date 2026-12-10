@@ -20,6 +20,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.IBinder;
+import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.WindowManager;
@@ -30,6 +31,7 @@ import androidx.core.app.NotificationCompat;
 import com.chessvision.R;
 import com.chessvision.engine.StockfishEngine;
 import com.chessvision.overlay.ArrowOverlayView;
+import com.chessvision.capture.AutoPlayAccessibilityService;
 import com.chessvision.overlay.FloatingPanel;
 import com.chessvision.overlay.OverlayService;
 import com.chessvision.util.Prefs;
@@ -84,6 +86,7 @@ public class ScreenCaptureService extends Service {
     private Side observedStm = Side.WHITE;
     private String lastEngineFen = "";
     private String lastDisplayedArrowFen = "";
+    private String lastAutoPlayedFen = "";
     private int lostBoardCount = 0;
     private boolean whiteKingSide = true, whiteQueenSide = true;
     private boolean blackKingSide = true, blackQueenSide = true;
@@ -153,6 +156,7 @@ public class ScreenCaptureService extends Service {
             if (p != null) {
                 p.placeBottomLeft(screenW, screenH);
                 p.setUserSide(userSide);
+                p.setAutoPlayEnabled(Prefs.autoPlay(getApplicationContext()));
                 p.setListener(new FloatingPanel.Listener() {
                     @Override public void onPauseToggle(boolean isPaused) {
                         paused = isPaused;
@@ -174,6 +178,25 @@ public class ScreenCaptureService extends Service {
                         resetGameState();
                         OverlayService.clearAll();
                         panelStatus("Recalibrating · show starting position");
+                    }
+                    @Override public void onAutoPlayToggle(boolean enabled) {
+                        if (enabled && !AutoPlayAccessibilityService.isEnabled(getApplicationContext())) {
+                            panelStatus("Enable Chess Vision in Android Accessibility settings, then turn Auto Play on");
+                            try {
+                                Intent settings = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
+                                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                                startActivity(settings);
+                            } catch (Exception e) {
+                                panelStatus("Could not open Accessibility settings");
+                            }
+                            p.setAutoPlayEnabled(false);
+                            Prefs.setAutoPlay(getApplicationContext(), false);
+                            return;
+                        }
+                        Prefs.setAutoPlay(getApplicationContext(), enabled);
+                        p.setAutoPlayEnabled(enabled);
+                        lastAutoPlayedFen = "";
+                        panelStatus(enabled ? "Auto Play enabled · bot games only" : "Auto Play disabled");
                     }
                     @Override public void onSideChange(Side newSide) {
                         userSide = newSide;
@@ -518,6 +541,7 @@ public class ScreenCaptureService extends Service {
                     : String.format(java.util.Locale.US, "%+.2f", best.cp / 100.0);
             panelEval("YOU (" + userSide + ") " + formatUci(best.uci) + "  " + evalStr);
             panelStatus("Best move ready · " + dt + " ms");
+            maybeAutoPlay(best.uci, board, fen);
         } catch (Exception e) {
             lastEngineFen = "";
             currentArrows.clear();
@@ -525,6 +549,38 @@ public class ScreenCaptureService extends Service {
             Log.w(TAG, "engine query failed", e);
             panelStatus("Engine error · recovering");
             scheduleEngineRestart();
+        }
+    }
+
+    private void maybeAutoPlay(String uci, BoardDetector.Board board, String fen) {
+        if (!Prefs.autoPlay(getApplicationContext())) return;
+        if (!AutoPlayAccessibilityService.isEnabled(getApplicationContext())) {
+            Prefs.setAutoPlay(getApplicationContext(), false);
+            FloatingPanel panel = OverlayService.panel();
+            if (panel != null) panel.setAutoPlayEnabled(false);
+            panelStatus("Auto Play paused · Accessibility permission is off");
+            return;
+        }
+        if (uci == null || uci.length() < 4 || board == null || fen == null
+                || fen.equals(lastAutoPlayedFen)) return;
+
+        int fx = uci.charAt(0) - 'a';
+        int fy = 8 - (uci.charAt(1) - '0');
+        int tx = uci.charAt(2) - 'a';
+        int ty = 8 - (uci.charAt(3) - '0');
+        if (classifier.bootstrapSide() == Side.BLACK) {
+            fx = 7 - fx; fy = 7 - fy; tx = 7 - tx; ty = 7 - ty;
+        }
+        float sx = (board.left + (fx + 0.5f) * board.square) * capToScreenX;
+        float sy = (board.top + (fy + 0.5f) * board.square) * capToScreenY;
+        float ex = (board.left + (tx + 0.5f) * board.square) * capToScreenX;
+        float ey = (board.top + (ty + 0.5f) * board.square) * capToScreenY;
+
+        if (AutoPlayAccessibilityService.playMove(sx, sy, ex, ey)) {
+            lastAutoPlayedFen = fen;
+            panelStatus("Auto Play sent " + formatUci(uci));
+        } else {
+            panelStatus("Auto Play gesture unavailable · use the arrow manually");
         }
     }
 
