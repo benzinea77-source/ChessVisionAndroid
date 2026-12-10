@@ -174,10 +174,18 @@ public class StockfishEngine {
 
     private void waitFor(String token, long timeoutMs) throws Exception {
         long deadline = System.currentTimeMillis() + timeoutMs;
-        String line;
-        while (System.currentTimeMillis() < deadline && (line = out.readLine()) != null) {
-            if (line.contains(token)) return;
+        while (System.currentTimeMillis() < deadline) {
+            if (out.ready()) {
+                String line = out.readLine();
+                if (line == null) throw new IllegalStateException("Stockfish output closed while waiting for " + token);
+                if (line.contains(token)) return;
+            } else {
+                if (proc == null || !proc.isAlive()) {
+                    throw new IllegalStateException("Stockfish process exited while waiting for " + token);
+                }
+                Thread.sleep(8L);
+            }
         }
-        throw new RuntimeException("Timed out waiting for: " + token);
+        throw new java.util.concurrent.TimeoutException("Timed out waiting for: " + token);
     }
 }
