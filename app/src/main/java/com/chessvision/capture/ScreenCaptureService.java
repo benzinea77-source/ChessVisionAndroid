@@ -617,6 +617,23 @@ public class ScreenCaptureService extends Service {
         if (classifier.bootstrapSide() == Side.BLACK) {
             fx = 7 - fx; fy = 7 - fy; tx = 7 - tx; ty = 7 - ty;
         }
+        // Never send a touch if the live recognized source square does not
+        // contain one of the user's pieces, or the destination contains their
+        // own piece. This prevents stale FEN/board reads from moving a wrong piece.
+        if (confirmedGrid == null || fy < 0 || fy > 7 || fx < 0 || fx > 7
+                || ty < 0 || ty > 7 || tx < 0 || tx > 7) {
+            panelStatus("Auto Play blocked · board coordinates unavailable");
+            return;
+        }
+        char movingPiece = confirmedGrid[fy][fx];
+        char targetPiece = confirmedGrid[ty][tx];
+        if (movingPiece == '.' || movingPiece == 0
+                || Character.isUpperCase(movingPiece) != (userSide == Side.WHITE)
+                || (targetPiece != '.' && targetPiece != 0
+                && Character.isUpperCase(targetPiece) == (userSide == Side.WHITE))) {
+            panelStatus("Auto Play blocked · board not synced, recalibrate");
+            return;
+        }
         float sx = (board.left + (fx + 0.5f) * board.square) * capToScreenX;
         float sy = (board.top + (fy + 0.5f) * board.square) * capToScreenY;
         float ex = (board.left + (tx + 0.5f) * board.square) * capToScreenX;
