@@ -11,7 +11,6 @@ jobs:
     env:
       SF18_TAG: sf_18
       SF18_ARM64_SHA: cc3b3b74466b6d85cdc0f8cfdad4111c6a44bd0698f4eab96fea7b359a54d3d4
-      SF18_ARMV7_SHA: 672fbd7533d15fc70dae82df52c1185236975d059a585aa65eda960f1a3266ea
     steps:
       - uses: actions/checkout@v4
       - name: Set up JDK 17
@@ -41,24 +40,19 @@ jobs:
           set -euo pipefail
           mkdir -p sf-cache
           curl -fL -o sf-cache/arm64.tar https://github.com/official-stockfish/Stockfish/releases/download/${{ env.SF18_TAG }}/stockfish-android-armv8.tar
-          curl -fL -o sf-cache/armv7.tar https://github.com/official-stockfish/Stockfish/releases/download/${{ env.SF18_TAG }}/stockfish-android-armv7-neon.tar
           cd sf-cache
           tar xf arm64.tar
-          tar xf armv7.tar
           mv stockfish/stockfish-android-armv8 libstockfish-arm64.so
-          mv stockfish/stockfish-android-armv7-neon libstockfish-armv7.so
-          rm -rf stockfish arm64.tar armv7.tar
+          rm -rf stockfish arm64.tar
       - name: Verify Stockfish binaries
         run: |
           set -euo pipefail
           cd sf-cache
           echo "${SF18_ARM64_SHA}  libstockfish-arm64.so" | sha256sum -c -
-          echo "${SF18_ARMV7_SHA}  libstockfish-armv7.so" | sha256sum -c -
       - name: Install Stockfish binaries
         run: |
-          mkdir -p app/src/main/jniLibs/arm64-v8a app/src/main/jniLibs/armeabi-v7a
+          mkdir -p app/src/main/jniLibs/arm64-v8a
           cp sf-cache/libstockfish-arm64.so app/src/main/jniLibs/arm64-v8a/libstockfish.so
-          cp sf-cache/libstockfish-armv7.so app/src/main/jniLibs/armeabi-v7a/libstockfish.so
       - name: Run unit tests
         run: gradle :app:testDebugUnitTest --no-daemon --stacktrace
       - name: Build debug APKs
