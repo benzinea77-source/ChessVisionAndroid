@@ -21,9 +21,10 @@ public class FloatingPanel {
     private final WindowManager wm;
     private View root;
     private WindowManager.LayoutParams lp;
-    private TextView statusTv, evalTv, sideWhiteTv, sideBlackTv;
+    private TextView statusTv, evalTv, sideWhiteTv, sideBlackTv, autoPlayTv;
     private ImageButton toggleBtn;
     private boolean paused = false;
+    private boolean autoPlayEnabled = false;
     private Side userSide = Side.WHITE;
     private int screenW, screenH;
 
@@ -32,6 +33,7 @@ public class FloatingPanel {
         void onStop();
         void onRecalibrate();
         void onSideChange(Side newSide);
+        void onAutoPlayToggle(boolean enabled);
     }
     private Listener listener;
 
@@ -51,6 +53,11 @@ public class FloatingPanel {
         sideWhiteTv = root.findViewById(R.id.sideWhite);
         sideBlackTv = root.findViewById(R.id.sideBlack);
         toggleBtn   = root.findViewById(R.id.panelToggle);
+        autoPlayTv  = root.findViewById(R.id.panelAutoPlay);
+        autoPlayTv.setOnClickListener(v -> {
+            boolean requested = !autoPlayEnabled;
+            if (listener != null) listener.onAutoPlayToggle(requested);
+        });
         ImageButton stopBtn  = root.findViewById(R.id.panelStop);
         ImageButton recalBtn = root.findViewById(R.id.panelRecal);
 
@@ -115,6 +122,7 @@ public class FloatingPanel {
 
         try { wm.addView(root, lp); } catch (Exception ignored) {}
         renderSideToggle();
+        renderAutoPlay();
     }
 
     private void chooseSide(Side s) {
@@ -160,6 +168,21 @@ public class FloatingPanel {
     }
 
     public boolean isPaused() { return paused; }
+
+    public void setAutoPlayEnabled(boolean enabled) {
+        autoPlayEnabled = enabled;
+        renderAutoPlay();
+    }
+
+    private void renderAutoPlay() {
+        if (autoPlayTv == null) return;
+        autoPlayTv.post(() -> {
+            autoPlayTv.setText(autoPlayEnabled ? "AUTO PLAY: ON" : "AUTO PLAY: OFF");
+            autoPlayTv.setBackgroundResource(autoPlayEnabled
+                    ? R.drawable.pill_white : R.drawable.pill_unselected);
+            autoPlayTv.setTextColor(autoPlayEnabled ? 0xFF000000 : 0xFFCCCCCC);
+        });
+    }
 
     public void setStatus(String s) {
         if (statusTv != null) statusTv.post(() -> statusTv.setText(s));
