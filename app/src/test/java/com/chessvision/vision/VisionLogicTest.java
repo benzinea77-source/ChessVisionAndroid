@@ -27,6 +27,11 @@ public class VisionLogicTest {
                 FenBuilder.build(start(), Side.WHITE, Side.WHITE));
     }
 
+    @Test public void fenPreservesCastlingEnPassantAndMoveCounters() {
+        assertEquals("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq e3 7 12",
+                FenBuilder.build(start(), Side.WHITE, Side.WHITE, "KQkq", "e3", 7, 12));
+    }
+
     @Test public void pawnAdvanceIsRecognizedAsWhiteQuietMove() {
         char[][] before = start();
         char[][] after = start();
