@@ -66,7 +66,8 @@ public class ScreenCaptureService extends Service {
     private Handler          worker;
 
     private StockfishEngine  engine;
-    private boolean engineReady;
+    private volatile boolean engineReady;
+    private boolean engineRestartScheduled;
     private PieceClassifier  classifier;
 
     private int captureW, captureH, density;
@@ -390,33 +391,72 @@ public class ScreenCaptureService extends Service {
         }
         String fen = FenBuilder.build(confirmedGrid, classifier.bootstrapSide(), userSide);
         if (fen == null) { panelStatus("FEN build failed"); return; }
-        if (fen.equals(lastEngineFen)) {
+        if (fen.equals(lastEngineFen) && currentArrows != null && !currentArrows.isEmpty()) {
             repushCurrentArrows(board);
             return;
         }
-        lastEngineFen = fen;
 
         int think = Prefs.thinkMs(getApplicationContext());
         int multiPv = Math.max(1, Math.min(3, Prefs.multiPv(getApplicationContext())));
-        panelStatus("Thinking " + think + " ms…");
+        panelStatus("Analysing position…");
         try {
+            if (!engineReady) {
+                panelStatus("Restarting chess engine…");
+                scheduleEngineRestart();
+                return;
+            }
             long t0 = System.currentTimeMillis();
             List<StockfishEngine.Pv> pvs = engine.topMoves(fen, think, multiPv);
             long dt = System.currentTimeMillis() - t0;
-            if (pvs.isEmpty()) { panelStatus("No legal move"); return; }
+            if (pvs.isEmpty()) {
+                lastEngineFen = "";
+                panelStatus("No move returned · retrying");
+                return;
+            }
             currentArrows = buildArrows(pvs, board);
+            if (currentArrows.isEmpty()) {
+                lastEngineFen = "";
+                panelStatus("Move could not be mapped · retrying");
+                return;
+            }
+            lastEngineFen = fen;
             lastDisplayedArrowFen = fen;
             OverlayService.pushArrows(currentArrows, boardBoundsOnScreen(board));
             StockfishEngine.Pv best = pvs.get(0);
             String evalStr = best.mate
                     ? "M" + Math.abs(plyToMate(best.cp))
-                    : String.format("%+.2f", best.cp / 100.0);
+                    : String.format(java.util.Locale.US, "%+.2f", best.cp / 100.0);
             panelEval("YOU (" + userSide + ") " + formatUci(best.uci) + "  " + evalStr);
-            panelStatus("Your move (" + dt + " ms)");
+            panelStatus("Best move ready · " + dt + " ms");
         } catch (Exception e) {
+            lastEngineFen = "";
+            currentArrows.clear();
+            OverlayService.clearArrowsOnly();
             Log.w(TAG, "engine query failed", e);
-            panelStatus("Engine query failed");
+            panelStatus("Engine error · recovering");
+            scheduleEngineRestart();
         }
+    }
+
+    private void scheduleEngineRestart() {
+        if (worker == null || engineRestartScheduled) return;
+        engineRestartScheduled = true;
+        worker.postDelayed(() -> {
+            try {
+                if (engine != null) engine.stop();
+                engine = new StockfishEngine();
+                engine.start(getApplicationContext());
+                engineReady = true;
+                lastEngineFen = "";
+                panelStatus("Engine recovered · analysing");
+            } catch (Exception e) {
+                engineReady = false;
+                Log.e(TAG, "engine recovery failed", e);
+                panelStatus("Engine unavailable · tap recalibrate or restart");
+            } finally {
+                engineRestartScheduled = false;
+            }
+        }, 1500L);
     }
 
     private void repushCurrentArrows(BoardDetector.Board board) {
