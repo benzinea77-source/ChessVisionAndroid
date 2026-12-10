@@ -87,6 +87,7 @@ public class ScreenCaptureService extends Service {
     private String lastEngineFen = "";
     private String lastDisplayedArrowFen = "";
     private String lastAutoPlayedFen = "";
+    private String lastOpponentMoveText = "";
     private int lostBoardCount = 0;
     private boolean whiteKingSide = true, whiteQueenSide = true;
     private boolean blackKingSide = true, blackQueenSide = true;
@@ -304,6 +305,8 @@ public class ScreenCaptureService extends Service {
         lastDisplayedArrowFen = "";
         observedStm = Side.WHITE;
         currentArrows.clear();
+        lastOpponentMoveText = "";
+        lastAutoPlayedFen = "";
     }
 
     private final Runnable sampleLoop = new Runnable() {
@@ -459,14 +462,19 @@ public class ScreenCaptureService extends Service {
                 return;
             }
 
+            String detectedMove = moveTextFromDiff(confirmedGrid, grid, m.mover);
             updateFenHistory(confirmedGrid, grid, m.mover);
+            if (m.mover != userSide && detectedMove != null) {
+                lastOpponentMoveText = detectedMove;
+            }
             confirmedGrid = grid;
             classifier.commitConfirmed(confirmedGrid, bmp, board);
             observedStm = m.mover == Side.WHITE ? Side.BLACK : Side.WHITE;
             candidateGrid = null;
             candidateRepeats = 0;
 
-            panelStatus(m.mover + " played " + m.kind);
+            panelStatus((m.mover == userSide ? "You played " : "Bot played ")
+                    + (detectedMove == null ? m.kind.toString() : detectedMove));
 
             if (observedStm == userSide) {
                 queryEngineAndRender(board, bmp);
@@ -484,6 +492,42 @@ public class ScreenCaptureService extends Service {
             if (img != null) try { img.close(); } catch (Exception ignored) {}
             busy = false;
         }
+    }
+
+    private String moveTextFromDiff(char[][] beforeScreen, char[][] afterScreen, Side mover) {
+        if (beforeScreen == null || afterScreen == null || mover == null) return null;
+        char[][] before = canonicalGrid(beforeScreen);
+        char[][] after = canonicalGrid(afterScreen);
+        int fromR = -1, fromF = -1, toR = -1, toF = -1;
+        int kingFromR = -1, kingFromF = -1, kingToR = -1, kingToF = -1;
+        boolean white = mover == Side.WHITE;
+        for (int r = 0; r < 8; r++) for (int file = 0; file < 8; file++) {
+            char oldPiece = before[r][file] == 0 ? '.' : before[r][file];
+            char newPiece = after[r][file] == 0 ? '.' : after[r][file];
+            if (oldPiece == newPiece) continue;
+            if (oldPiece != '.' && Character.isUpperCase(oldPiece) == white
+                    && (newPiece == '.' || Character.isUpperCase(newPiece) != white
+                    || newPiece != oldPiece)) {
+                fromR = r; fromF = file;
+                if (Character.toLowerCase(oldPiece) == 'k') {
+                    kingFromR = r; kingFromF = file;
+                }
+            }
+            if (newPiece != '.' && Character.isUpperCase(newPiece) == white
+                    && (oldPiece == '.' || Character.isUpperCase(oldPiece) != white
+                    || newPiece != oldPiece)) {
+                toR = r; toF = file;
+                if (Character.toLowerCase(newPiece) == 'k') {
+                    kingToR = r; kingToF = file;
+                }
+            }
+        }
+        if (kingFromR >= 0 && kingToR >= 0) {
+            fromR = kingFromR; fromF = kingFromF; toR = kingToR; toF = kingToF;
+        }
+        if (fromR < 0 || toR < 0) return null;
+        return "" + (char)('a' + fromF) + (8 - fromR) + "→"
+                + (char)('a' + toF) + (8 - toR);
     }
 
     private char[][] forceValidGrid(char[][] grid) {
@@ -539,7 +583,9 @@ public class ScreenCaptureService extends Service {
             String evalStr = best.mate
                     ? "M" + Math.abs(plyToMate(best.cp))
                     : String.format(java.util.Locale.US, "%+.2f", best.cp / 100.0);
-            panelEval("YOU (" + userSide + ") " + formatUci(best.uci) + "  " + evalStr);
+            String opponentPrefix = lastOpponentMoveText.isEmpty() ? ""
+                    : "BOT " + lastOpponentMoveText + "  ·  ";
+            panelEval(opponentPrefix + "YOU " + formatUci(best.uci) + "  " + evalStr);
             panelStatus("Best move ready · " + dt + " ms");
             maybeAutoPlay(best.uci, board, fen);
         } catch (Exception e) {
