@@ -31,7 +31,6 @@ import androidx.core.app.NotificationCompat;
 import com.chessvision.R;
 import com.chessvision.engine.StockfishEngine;
 import com.chessvision.overlay.ArrowOverlayView;
-import com.chessvision.capture.AutoPlayAccessibilityService;
 import com.chessvision.overlay.FloatingPanel;
 import com.chessvision.overlay.OverlayService;
 import com.chessvision.util.Prefs;
@@ -86,7 +85,6 @@ public class ScreenCaptureService extends Service {
     private Side observedStm = Side.WHITE;
     private String lastEngineFen = "";
     private String lastDisplayedArrowFen = "";
-    private String lastAutoPlayedFen = "";
     private String lastOpponentMoveText = "";
     private int lostBoardCount = 0;
     private boolean whiteKingSide = true, whiteQueenSide = true;
@@ -157,7 +155,6 @@ public class ScreenCaptureService extends Service {
             if (p != null) {
                 p.placeBottomLeft(screenW, screenH);
                 p.setUserSide(userSide);
-                p.setAutoPlayEnabled(Prefs.autoPlay(getApplicationContext()));
                 p.setListener(new FloatingPanel.Listener() {
                     @Override public void onPauseToggle(boolean isPaused) {
                         paused = isPaused;
@@ -179,25 +176,6 @@ public class ScreenCaptureService extends Service {
                         resetGameState();
                         OverlayService.clearAll();
                         panelStatus("Recalibrating · show starting position");
-                    }
-                    @Override public void onAutoPlayToggle(boolean enabled) {
-                        if (enabled && !AutoPlayAccessibilityService.isEnabled(getApplicationContext())) {
-                            panelStatus("Enable Chess Vision in Android Accessibility settings, then turn Auto Play on");
-                            try {
-                                Intent settings = new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS);
-                                settings.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                                startActivity(settings);
-                            } catch (Exception e) {
-                                panelStatus("Could not open Accessibility settings");
-                            }
-                            p.setAutoPlayEnabled(false);
-                            Prefs.setAutoPlay(getApplicationContext(), false);
-                            return;
-                        }
-                        Prefs.setAutoPlay(getApplicationContext(), enabled);
-                        p.setAutoPlayEnabled(enabled);
-                        lastAutoPlayedFen = "";
-                        panelStatus(enabled ? "Auto Play enabled · bot games only" : "Auto Play disabled");
                     }
                     @Override public void onSideChange(Side newSide) {
                         userSide = newSide;
@@ -306,7 +284,6 @@ public class ScreenCaptureService extends Service {
         observedStm = Side.WHITE;
         currentArrows.clear();
         lastOpponentMoveText = "";
-        lastAutoPlayedFen = "";
     }
 
     private final Runnable sampleLoop = new Runnable() {
@@ -587,7 +564,6 @@ public class ScreenCaptureService extends Service {
                     : "BOT " + lastOpponentMoveText + "  ·  ";
             panelEval(opponentPrefix + "YOU " + formatUci(best.uci) + "  " + evalStr);
             panelStatus("Best move ready · " + dt + " ms");
-            maybeAutoPlay(best.uci, board, fen);
         } catch (Exception e) {
             lastEngineFen = "";
             currentArrows.clear();
@@ -595,55 +571,6 @@ public class ScreenCaptureService extends Service {
             Log.w(TAG, "engine query failed", e);
             panelStatus("Engine error · recovering");
             scheduleEngineRestart();
-        }
-    }
-
-    private void maybeAutoPlay(String uci, BoardDetector.Board board, String fen) {
-        if (!Prefs.autoPlay(getApplicationContext())) return;
-        if (!AutoPlayAccessibilityService.isEnabled(getApplicationContext())) {
-            Prefs.setAutoPlay(getApplicationContext(), false);
-            FloatingPanel panel = OverlayService.panel();
-            if (panel != null) panel.setAutoPlayEnabled(false);
-            panelStatus("Auto Play paused · Accessibility permission is off");
-            return;
-        }
-        if (uci == null || uci.length() < 4 || board == null || fen == null
-                || fen.equals(lastAutoPlayedFen)) return;
-
-        int fx = uci.charAt(0) - 'a';
-        int fy = 8 - (uci.charAt(1) - '0');
-        int tx = uci.charAt(2) - 'a';
-        int ty = 8 - (uci.charAt(3) - '0');
-        if (classifier.bootstrapSide() == Side.BLACK) {
-            fx = 7 - fx; fy = 7 - fy; tx = 7 - tx; ty = 7 - ty;
-        }
-        // Never send a touch if the live recognized source square does not
-        // contain one of the user's pieces, or the destination contains their
-        // own piece. This prevents stale FEN/board reads from moving a wrong piece.
-        if (confirmedGrid == null || fy < 0 || fy > 7 || fx < 0 || fx > 7
-                || ty < 0 || ty > 7 || tx < 0 || tx > 7) {
-            panelStatus("Auto Play blocked · board coordinates unavailable");
-            return;
-        }
-        char movingPiece = confirmedGrid[fy][fx];
-        char targetPiece = confirmedGrid[ty][tx];
-        if (movingPiece == '.' || movingPiece == 0
-                || Character.isUpperCase(movingPiece) != (userSide == Side.WHITE)
-                || (targetPiece != '.' && targetPiece != 0
-                && Character.isUpperCase(targetPiece) == (userSide == Side.WHITE))) {
-            panelStatus("Auto Play blocked · board not synced, recalibrate");
-            return;
-        }
-        float sx = (board.left + (fx + 0.5f) * board.square) * capToScreenX;
-        float sy = (board.top + (fy + 0.5f) * board.square) * capToScreenY;
-        float ex = (board.left + (tx + 0.5f) * board.square) * capToScreenX;
-        float ey = (board.top + (ty + 0.5f) * board.square) * capToScreenY;
-
-        if (AutoPlayAccessibilityService.playMove(sx, sy, ex, ey)) {
-            lastAutoPlayedFen = fen;
-            panelStatus("Auto Play sent " + formatUci(uci));
-        } else {
-            panelStatus("Auto Play gesture unavailable · use the arrow manually");
         }
     }
 
