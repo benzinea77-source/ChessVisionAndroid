@@ -5,11 +5,10 @@ import android.content.SharedPreferences;
 
 public class Prefs {
 
-    private static final String FILE = "chessvision";
+    private static final String FILE = "nvrl_assistant";
     public  static final String KEY_USER_SIDE = "user_side";
     public  static final String KEY_THINK_MS  = "think_ms";
     public  static final String KEY_MULTIPV   = "multipv";
-    public  static final String KEY_AUTO_PLAY = "auto_play";
 
     public static SharedPreferences get(Context c) {
         return c.getSharedPreferences(FILE, Context.MODE_PRIVATE);
@@ -25,6 +24,4 @@ public class Prefs {
 
     public static int thinkMs(Context c) { return get(c).getInt(KEY_THINK_MS, 1500); }
     public static int multiPv(Context c) { return get(c).getInt(KEY_MULTIPV, 3); }
-    public static boolean autoPlay(Context c) { return get(c).getBoolean(KEY_AUTO_PLAY, false); }
-    public static void setAutoPlay(Context c, boolean enabled) { get(c).edit().putBoolean(KEY_AUTO_PLAY, enabled).apply(); }
 }
