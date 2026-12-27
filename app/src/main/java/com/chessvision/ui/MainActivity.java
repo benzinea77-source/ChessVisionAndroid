@@ -12,6 +12,7 @@ import android.widget.Button;
 import android.widget.RadioButton;
 import android.widget.RadioGroup;
 import android.widget.SeekBar;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -21,12 +22,14 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 
 import com.chessvision.R;
+import com.chessvision.capture.AutoPlayAccessibilityService;
 import com.chessvision.capture.ScreenCaptureService;
 import com.chessvision.util.Prefs;
 
 public class MainActivity extends AppCompatActivity {
 
-    private Button btnOverlay, btnStart, btnStop;
+    private Button btnOverlay, btnStart, btnStop, btnAccessibility;
+    private Switch autoPlaySwitch;
     private TextView statusTv, thinkTv, multiPvTv;
     private SeekBar thinkBar, multiPvBar;
     private RadioGroup sideGroup;
@@ -59,6 +62,8 @@ public class MainActivity extends AppCompatActivity {
         mpm = (MediaProjectionManager) getSystemService(MEDIA_PROJECTION_SERVICE);
 
         btnOverlay = findViewById(R.id.btnOverlay);
+        btnAccessibility = findViewById(R.id.btnAccessibility);
+        autoPlaySwitch = findViewById(R.id.autoPlaySwitch);
         btnStart   = findViewById(R.id.btnStart);
         btnStop    = findViewById(R.id.btnStop);
         statusTv   = findViewById(R.id.status);
@@ -105,6 +110,16 @@ public class MainActivity extends AppCompatActivity {
             Prefs.setUserSide(this, id == R.id.sideBlack ? "b" : "w");
         });
 
+        autoPlaySwitch.setChecked(Prefs.autoPlay(this));
+        autoPlaySwitch.setOnCheckedChangeListener((b, checked) -> {
+            Prefs.setAutoPlay(this, checked);
+            if (checked && !AutoPlayAccessibilityService.isEnabled(this)) {
+                toast("Now enable Chess Vision in Accessibility settings");
+                openAccessibilitySettings();
+            }
+        });
+        btnAccessibility.setOnClickListener(v -> openAccessibilitySettings());
+
         btnOverlay.setOnClickListener(v -> requestOverlay());
         btnStart.setOnClickListener(v -> {
             if (!Settings.canDrawOverlays(this)) { toast("Grant overlay permission first"); return; }
@@ -140,6 +155,22 @@ public class MainActivity extends AppCompatActivity {
                 ? getString(R.string.overlay_granted)
                 : getString(R.string.grant_overlay));
         btnStart.setEnabled(overlay);
+
+        boolean a11y = AutoPlayAccessibilityService.isEnabled(this);
+        btnAccessibility.setText(a11y
+                ? getString(R.string.accessibility_enabled)
+                : getString(R.string.enable_accessibility));
+        btnAccessibility.setEnabled(!a11y);
+        autoPlaySwitch.setChecked(Prefs.autoPlay(this));
+    }
+
+    private void openAccessibilitySettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+            toast("Find Chess Vision and switch it on");
+        } catch (Exception e) {
+            toast("Open Settings → Accessibility → Chess Vision");
+        }
     }
 
     private void requestOverlay() {
