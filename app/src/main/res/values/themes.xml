@@ -1,1 +1,11 @@
-<resources><style name="Theme.ChessVision" parent="Theme.Material3.DayNight.NoActionBar"><item name="colorPrimary">#FFA3E635</item><item name="colorOnPrimary">#FF10150A</item><item name="colorSecondary">#FF84CC16</item><item name="android:windowBackground">#FF0B0D12</item><item name="android:statusBarColor">#FF0B0D12</item><item name="android:navigationBarColor">#FF0B0D12</item><item name="android:windowLightStatusBar">false</item></style></resources>
+<resources>
+    <style name="Theme.NvrlAssistant" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#FFE11D2A</item>
+        <item name="colorOnPrimary">#FFFFFFFF</item>
+        <item name="colorSecondary">#FFC9CED8</item>
+        <item name="android:windowBackground">#FF060607</item>
+        <item name="android:statusBarColor">#FF060607</item>
+        <item name="android:navigationBarColor">#FF060607</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
