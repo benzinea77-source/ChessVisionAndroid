@@ -106,14 +106,18 @@ public class BoardDetector {
                 if (sc > best.score) best = new Candidate(x, y, c.side, cell, sc);
             }
         }
-        for (int ds = -cell / 4; ds <= cell / 4; ds += 2) {
-            int newCell = cell + ds / 8;
+        // Size refinement: try every cell size one pixel up and down around the
+        // coarse winner. The old code divided the delta by 8, so the size never
+        // changed and the board edge stayed several pixels off at full scale.
+        int span = Math.max(1, cell / 4);
+        int baseX = best.x, baseY = best.y;
+        for (int ds = -span; ds <= span; ds++) {
+            int newCell = cell + ds;
             if (newCell < 5) continue;
             int newSide = newCell * 8;
-            int x = best.x, y = best.y;
-            if (x + newSide >= W || y + newSide >= H) continue;
-            double sc = checkerScore(ii, Wp, x, y, newCell);
-            if (sc > best.score) best = new Candidate(x, y, newSide, newCell, sc);
+            if (baseX + newSide >= W || baseY + newSide >= H) continue;
+            double sc = checkerScore(ii, Wp, baseX, baseY, newCell);
+            if (sc > best.score) best = new Candidate(baseX, baseY, newSide, newCell, sc);
         }
         return best;
     }
