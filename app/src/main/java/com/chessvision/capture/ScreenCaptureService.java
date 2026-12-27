@@ -59,6 +59,8 @@ public class ScreenCaptureService extends Service {
     private static final float[] ARROW_WIDTHS = { 18f, 13f, 10f };
     private static final long    SAMPLE_PERIOD_MS = 500;
     private static final int     LOST_BOARD_THRESHOLD = 8;
+    private static final int     MAX_AUTO_PLAY_ATTEMPTS = 3;
+    private static final long    AUTO_PLAY_RETRY_MS = 2000L;
 
     private MediaProjection projection;
     private VirtualDisplay   virtualDisplay;
@@ -84,8 +86,13 @@ public class ScreenCaptureService extends Service {
     private int candidateRepeats;
     private Side observedStm = Side.WHITE;
     private String lastEngineFen = "";
+    private String lastEngineUci = "";
+    private List<StockfishEngine.Pv> lastPvs = new ArrayList<>();
     private String lastDisplayedArrowFen = "";
     private String lastOpponentMoveText = "";
+    private String autoPlayFen = "";
+    private int autoPlayAttempts = 0;
+    private long autoPlayAt = 0L;
     private int lostBoardCount = 0;
     private boolean whiteKingSide = true, whiteQueenSide = true;
     private boolean blackKingSide = true, blackQueenSide = true;
@@ -98,6 +105,12 @@ public class ScreenCaptureService extends Service {
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
         if (intent != null && ACTION_STOP.equals(intent.getAction())) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        if (intent == null || (intent.getAction() == null && !intent.hasExtra(EXTRA_RESULT_DATA))) {
+            // The system restarted the service without a projection grant.
             stopSelf();
             return START_NOT_STICKY;
         }
@@ -155,6 +168,7 @@ public class ScreenCaptureService extends Service {
             if (p != null) {
                 p.placeBottomLeft(screenW, screenH);
                 p.setUserSide(userSide);
+                p.setAutoPlay(Prefs.autoPlay(getApplicationContext()));
                 p.setListener(new FloatingPanel.Listener() {
                     @Override public void onPauseToggle(boolean isPaused) {
                         paused = isPaused;
@@ -164,10 +178,23 @@ public class ScreenCaptureService extends Service {
                         } else {
                             lastEngineFen = "";
                             lastDisplayedArrowFen = "";
+                            resetAutoPlayState();
                             candidateGrid = null;
                             candidateRepeats = 0;
                             if (worker != null) worker.post(() -> drainReader());
                             panelStatus("Resumed");
+                        }
+                    }
+                    @Override public void onAutoPlayToggle(boolean enabled) {
+                        resetAutoPlayState();
+                        if (!enabled) {
+                            panelStatus("Auto play off");
+                        } else if (AutoPlayAccessibilityService.isConnected()) {
+                            panelStatus("Auto play on");
+                        } else if (AutoPlayAccessibilityService.isEnabled(getApplicationContext())) {
+                            panelStatus("Auto play on · waiting for accessibility");
+                        } else {
+                            panelStatus("Auto play needs Accessibility permission");
                         }
                     }
                     @Override public void onStop() { stopSelf(); }
@@ -189,6 +216,7 @@ public class ScreenCaptureService extends Service {
                         } else {
                             lastEngineFen = "";
                             lastDisplayedArrowFen = "";
+                            resetAutoPlayState();
                             observedStm = newSide;
                             panelStatus("Now playing " + newSide);
                         }
@@ -274,16 +302,25 @@ public class ScreenCaptureService extends Service {
         if (!white) fullmoveNumber++;
     }
 
+    private void resetAutoPlayState() {
+        autoPlayFen = "";
+        autoPlayAttempts = 0;
+        autoPlayAt = 0L;
+    }
+
     private void resetGameState() {
         resetFenHistory();
         confirmedGrid = null;
         candidateGrid = null;
         candidateRepeats = 0;
         lastEngineFen = "";
+        lastEngineUci = "";
+        lastPvs = new ArrayList<>();
         lastDisplayedArrowFen = "";
         observedStm = Side.WHITE;
         currentArrows.clear();
         lastOpponentMoveText = "";
+        resetAutoPlayState();
     }
 
     private final Runnable sampleLoop = new Runnable() {
@@ -384,6 +421,7 @@ public class ScreenCaptureService extends Service {
                 } else if (observedStm == userSide) {
                     repushCurrentArrows(board);
                     panelStatus("Your move (ready)");
+                    scheduleAutoPlay(fenOf(confirmedGrid), lastEngineUci, board);
                 } else {
                     OverlayService.clearArrowsOnly();
                     panelStatus(observedStm + "'s turn — waiting");
@@ -440,6 +478,7 @@ public class ScreenCaptureService extends Service {
             }
 
             String detectedMove = moveTextFromDiff(confirmedGrid, grid, m.mover);
+
             updateFenHistory(confirmedGrid, grid, m.mover);
             if (m.mover != userSide && detectedMove != null) {
                 lastOpponentMoveText = detectedMove;
@@ -553,7 +592,9 @@ public class ScreenCaptureService extends Service {
                 panelStatus("Move could not be mapped · retrying");
                 return;
             }
+            lastPvs = pvs;
             lastEngineFen = fen;
+            lastEngineUci = pvs.get(0).uci;
             lastDisplayedArrowFen = fen;
             OverlayService.pushArrows(currentArrows, boardBoundsOnScreen(board));
             StockfishEngine.Pv best = pvs.get(0);
@@ -564,6 +605,7 @@ public class ScreenCaptureService extends Service {
                     : "BOT " + lastOpponentMoveText + "  ·  ";
             panelEval(opponentPrefix + "YOU " + formatUci(best.uci) + "  " + evalStr);
             panelStatus("Best move ready · " + dt + " ms");
+            scheduleAutoPlay(fen, pvs.get(0).uci, board);
         } catch (Exception e) {
             lastEngineFen = "";
             currentArrows.clear();
@@ -596,37 +638,112 @@ public class ScreenCaptureService extends Service {
     }
 
     private void repushCurrentArrows(BoardDetector.Board board) {
-        if (currentArrows == null || currentArrows.isEmpty()) return;
-        List<ArrowOverlayView.Arrow> rebuilt = rebuildArrowsForNewBounds(board);
-        OverlayService.pushArrows(rebuilt, boardBoundsOnScreen(board));
+        if (lastPvs == null || lastPvs.isEmpty()) return;
+        // Rebuild from the stored engine lines so the arrows follow the board
+        // when the board moves on screen (rotation, panel, page scroll).
+        currentArrows = buildArrows(lastPvs, board);
+        if (currentArrows.isEmpty()) return;
+        OverlayService.pushArrows(currentArrows, boardBoundsOnScreen(board));
     }
 
-    private List<ArrowOverlayView.Arrow> rebuildArrowsForNewBounds(BoardDetector.Board board) {
-        return currentArrows;
+    // ---------- auto play ----------
+
+    /**
+     * Schedules a drag gesture for the best move when Auto Play is on.
+     * Only runs on the user's turn, only after the engine answered for the
+     * position that is still on screen, and retries a limited number of times.
+     */
+    private void scheduleAutoPlay(String fen, String uci, BoardDetector.Board board) {
+        if (paused || board == null) return;
+        if (fen == null || fen.isEmpty() || uci == null || uci.length() < 4) return;
+        if (!Prefs.autoPlay(getApplicationContext())) return;
+        if (worker == null) return;
+        if (!fen.equals(autoPlayFen)) {
+            autoPlayFen = fen;
+            autoPlayAttempts = 0;
+            autoPlayAt = 0L;
+        }
+        if (autoPlayAttempts >= MAX_AUTO_PLAY_ATTEMPTS) return;
+        long now = System.currentTimeMillis();
+        if (autoPlayAt != 0L && now - autoPlayAt < AUTO_PLAY_RETRY_MS) return;
+        if (!AutoPlayAccessibilityService.isConnected()) {
+            autoPlayAt = now;
+            panelStatus("Auto play: enable Chess Vision in Accessibility");
+            return;
+        }
+        autoPlayAt = now;
+        autoPlayAttempts++;
+        final String moveUci = uci;
+        worker.postDelayed(() -> dispatchAutoPlay(fen, moveUci), 450L);
+    }
+
+    private void dispatchAutoPlay(String fen, String uci) {
+        if (paused || confirmedGrid == null || observedStm != userSide) return;
+        if (!Prefs.autoPlay(getApplicationContext())) return;
+        if (!AutoPlayAccessibilityService.isConnected()) {
+            panelStatus("Auto play: accessibility service is off");
+            return;
+        }
+        if (!fen.equals(fenOf(confirmedGrid))) return;
+        BoardDetector.Board board = lastKnownBoard;
+        if (board == null) return;
+
+        Side persp = classifier.bootstrapSide();
+        BoardProjection proj = projectionFor(board);
+        float[] from = squareCenterOnScreen(proj, uci.charAt(0) - 'a', uci.charAt(1) - '1', persp);
+        float[] to   = squareCenterOnScreen(proj, uci.charAt(2) - 'a', uci.charAt(3) - '1', persp);
+        boolean sent = AutoPlayAccessibilityService.playMove(from[0], from[1], to[0], to[1]);
+        if (sent) {
+            String promo = uci.length() > 4 ? " · pick the promotion piece" : "";
+            panelStatus("Auto play " + formatUci(uci) + promo);
+        } else {
+            panelStatus("Auto play gesture rejected · retrying");
+        }
+    }
+
+    /** Maps board-grid cells to screen pixels for one detected board. */
+    private static final class BoardProjection {
+        final float cellX, cellY, left, top;
+
+        BoardProjection(BoardDetector.Board board, float capToScreenX, float capToScreenY) {
+            this.cellX = board.square * capToScreenX;
+            this.cellY = board.square * capToScreenY;
+            this.left  = board.left * capToScreenX;
+            this.top   = board.top  * capToScreenY;
+        }
+
+        float centerX(int col) { return left + (col + 0.5f) * cellX; }
+        float centerY(int row) { return top  + (row + 0.5f) * cellY; }
+    }
+
+    private BoardProjection projectionFor(BoardDetector.Board board) {
+        return new BoardProjection(board, capToScreenX, capToScreenY);
+    }
+
+    /** Screen-pixel centre of a square. file 0..7 = a..h, rank 0..7 = 1..8. */
+    private float[] squareCenterOnScreen(BoardProjection proj, int file, int rank, Side persp) {
+        int col = file, row = 7 - rank;                 // white pieces at the bottom
+        if (persp == Side.BLACK) { col = 7 - file; row = rank; }
+        return new float[] { proj.centerX(col), proj.centerY(row) };
     }
 
     private List<ArrowOverlayView.Arrow> buildArrows(
             List<StockfishEngine.Pv> pvs, BoardDetector.Board board) {
         List<ArrowOverlayView.Arrow> out = new ArrayList<>();
         Side persp = classifier.bootstrapSide();
-        float cellX = board.square * capToScreenX;
-        float cellY = board.square * capToScreenY;
-        float cellAvg = (cellX + cellY) * 0.5f;
-        float ox = board.left * capToScreenX;
-        float oy = board.top  * capToScreenY;
+        BoardProjection proj = projectionFor(board);
+        float cellAvg = (proj.cellX + proj.cellY) * 0.5f;
         for (int i = 0; i < pvs.size(); i++) {
             String uci = pvs.get(i).uci;
             if (uci == null || uci.length() < 4) continue;
-            int fx = uci.charAt(0) - 'a', fy = 8 - (uci.charAt(1) - '0');
-            int tx = uci.charAt(2) - 'a', ty = 8 - (uci.charAt(3) - '0');
-            if (persp == Side.BLACK) {
-                fx = 7 - fx; fy = 7 - fy; tx = 7 - tx; ty = 7 - ty;
-            }
-            float sx = ox + (fx + 0.5f) * cellX, sy = oy + (fy + 0.5f) * cellY;
-            float ex = ox + (tx + 0.5f) * cellX, ey = oy + (ty + 0.5f) * cellY;
+            int fromFile = uci.charAt(0) - 'a', fromRank = uci.charAt(1) - '1';
+            int toFile = uci.charAt(2) - 'a', toRank = uci.charAt(3) - '1';
+            float[] from = squareCenterOnScreen(proj, fromFile, fromRank, persp);
+            float[] to   = squareCenterOnScreen(proj, toFile, toRank, persp);
             String lbl = (i == 0 ? "★ " : "") + uci;
             float width = Math.max(8f, ARROW_WIDTHS[i] * Math.min(1.5f, cellAvg / 60f));
-            out.add(new ArrowOverlayView.Arrow(sx, sy, ex, ey, ARROW_COLORS[i], width, lbl));
+            out.add(new ArrowOverlayView.Arrow(from[0], from[1], to[0], to[1],
+                    ARROW_COLORS[i], width, lbl));
         }
         return out;
     }
@@ -705,11 +822,12 @@ public class ScreenCaptureService extends Service {
     }
 
     private Rect boardBoundsOnScreen(BoardDetector.Board board) {
+        BoardProjection proj = projectionFor(board);
         return new Rect(
-                Math.round(board.left * capToScreenX),
-                Math.round(board.top  * capToScreenY),
-                Math.round((board.left + board.side) * capToScreenX),
-                Math.round((board.top  + board.side) * capToScreenY));
+                Math.round(proj.left),
+                Math.round(proj.top),
+                Math.round(proj.left + 8 * proj.cellX),
+                Math.round(proj.top  + 8 * proj.cellY));
     }
 
     private void panelStatus(String s) {
