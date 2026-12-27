@@ -18,7 +18,7 @@
             android:src="@drawable/ic_chessvision"
             android:layout_width="38dp"
             android:layout_height="38dp"
-            android:contentDescription="Chess Vision"/>
+            android:contentDescription="Nvrl assistant"/>
 
         <LinearLayout
             android:orientation="vertical"
@@ -28,8 +28,8 @@
             android:layout_height="wrap_content">
             <TextView
                 android:id="@+id/panelTitle"
-                android:text="Chess Vision"
-                android:textColor="#FFFFFFFF"
+                android:text="Nvrl assistant"
+                android:textColor="#FFF5F6F8"
                 android:textSize="12sp"
                 android:textStyle="bold"
                 android:layout_width="wrap_content"
@@ -37,7 +37,7 @@
             <TextView
                 android:id="@+id/panelStatus"
                 android:text="Starting…"
-                android:textColor="#FFA5D6A7"
+                android:textColor="#FFC9CED8"
                 android:textSize="10sp"
                 android:maxWidth="180dp"
                 android:singleLine="true"
@@ -82,7 +82,7 @@
 
         <TextView
             android:text="I play:"
-            android:textColor="#FFB0BEC5"
+            android:textColor="#FFB9BFC9"
             android:textSize="11sp"
             android:paddingEnd="8dp"
             android:layout_width="wrap_content"
@@ -91,7 +91,7 @@
         <TextView
             android:id="@+id/sideWhite"
             android:text="WHITE"
-            android:textColor="#FF000000"
+            android:textColor="#FFFFFFFF"
             android:textStyle="bold"
             android:textSize="11sp"
             android:paddingStart="12dp"
@@ -106,37 +106,7 @@
         <TextView
             android:id="@+id/sideBlack"
             android:text="BLACK"
-            android:textColor="#FFCCCCCC"
-            android:textSize="11sp"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp"
-            android:paddingTop="5dp"
-            android:paddingBottom="5dp"
-            android:background="@drawable/pill_unselected"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"/>
-    </LinearLayout>
-
-    <LinearLayout
-        android:orientation="horizontal"
-        android:gravity="center_vertical"
-        android:paddingTop="6dp"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content">
-
-        <TextView
-            android:text="Auto play:"
-            android:textColor="#FFB0BEC5"
-            android:textSize="11sp"
-            android:paddingEnd="8dp"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"/>
-
-        <TextView
-            android:id="@+id/autoPlayPill"
-            android:text="OFF"
-            android:textColor="#FFCCCCCC"
-            android:textStyle="bold"
+            android:textColor="#FFC9CED8"
             android:textSize="11sp"
             android:paddingStart="12dp"
             android:paddingEnd="12dp"
@@ -150,10 +120,11 @@
     <TextView
         android:id="@+id/panelEval"
         android:text=""
-        android:textColor="#FFFFEB3B"
+        android:textColor="#FFFF4D57"
         android:textSize="12sp"
+        android:textStyle="bold"
         android:fontFamily="monospace"
-        android:paddingTop="4dp"
+        android:paddingTop="6dp"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"/>
 </LinearLayout>

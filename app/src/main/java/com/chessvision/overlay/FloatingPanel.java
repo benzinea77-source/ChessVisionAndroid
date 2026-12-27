@@ -13,7 +13,6 @@ import android.widget.ImageButton;
 import android.widget.TextView;
 
 import com.chessvision.R;
-import com.chessvision.util.Prefs;
 import com.chessvision.util.Side;
 
 public class FloatingPanel {
@@ -22,10 +21,9 @@ public class FloatingPanel {
     private final WindowManager wm;
     private View root;
     private WindowManager.LayoutParams lp;
-    private TextView statusTv, evalTv, sideWhiteTv, sideBlackTv, autoPlayPill;
+    private TextView statusTv, evalTv, sideWhiteTv, sideBlackTv;
     private ImageButton toggleBtn;
     private boolean paused = false;
-    private boolean autoPlay = false;
     private Side userSide = Side.WHITE;
     private int screenW, screenH;
 
@@ -34,7 +32,6 @@ public class FloatingPanel {
         void onStop();
         void onRecalibrate();
         void onSideChange(Side newSide);
-        void onAutoPlayToggle(boolean enabled);
     }
     private Listener listener;
 
@@ -53,7 +50,6 @@ public class FloatingPanel {
         evalTv      = root.findViewById(R.id.panelEval);
         sideWhiteTv = root.findViewById(R.id.sideWhite);
         sideBlackTv = root.findViewById(R.id.sideBlack);
-        autoPlayPill = root.findViewById(R.id.autoPlayPill);
         toggleBtn   = root.findViewById(R.id.panelToggle);
         ImageButton stopBtn  = root.findViewById(R.id.panelStop);
         ImageButton recalBtn = root.findViewById(R.id.panelRecal);
@@ -73,13 +69,6 @@ public class FloatingPanel {
         });
         sideWhiteTv.setOnClickListener(v -> chooseSide(Side.WHITE));
         sideBlackTv.setOnClickListener(v -> chooseSide(Side.BLACK));
-        autoPlay = Prefs.autoPlay(ctx);
-        if (autoPlayPill != null) autoPlayPill.setOnClickListener(v -> {
-            autoPlay = !autoPlay;
-            Prefs.setAutoPlay(ctx, autoPlay);
-            renderAutoPlay();
-            if (listener != null) listener.onAutoPlayToggle(autoPlay);
-        });
 
         int type = Build.VERSION.SDK_INT >= 26
                 ? WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -126,7 +115,6 @@ public class FloatingPanel {
 
         try { wm.addView(root, lp); } catch (Exception ignored) {}
         renderSideToggle();
-        renderAutoPlay();
     }
 
     private void chooseSide(Side s) {
@@ -141,14 +129,14 @@ public class FloatingPanel {
         sideWhiteTv.post(() -> {
             if (userSide == Side.WHITE) {
                 sideWhiteTv.setBackgroundResource(R.drawable.pill_white);
-                sideWhiteTv.setTextColor(0xFF000000);
+                sideWhiteTv.setTextColor(0xFFFFFFFF);
                 sideBlackTv.setBackgroundResource(R.drawable.pill_unselected);
-                sideBlackTv.setTextColor(0xFFCCCCCC);
+                sideBlackTv.setTextColor(0xFFC9CED8);
             } else {
                 sideBlackTv.setBackgroundResource(R.drawable.pill_black);
-                sideBlackTv.setTextColor(0xFFFFFFFF);
+                sideBlackTv.setTextColor(0xFF08080A);
                 sideWhiteTv.setBackgroundResource(R.drawable.pill_unselected);
-                sideWhiteTv.setTextColor(0xFFCCCCCC);
+                sideWhiteTv.setTextColor(0xFFC9CED8);
             }
         });
     }
@@ -157,27 +145,6 @@ public class FloatingPanel {
         userSide = s;
         renderSideToggle();
     }
-
-    private void renderAutoPlay() {
-        if (autoPlayPill == null) return;
-        autoPlayPill.post(() -> {
-            autoPlayPill.setText(autoPlay ? "ON" : "OFF");
-            if (autoPlay) {
-                autoPlayPill.setBackgroundResource(R.drawable.pill_white);
-                autoPlayPill.setTextColor(0xFF000000);
-            } else {
-                autoPlayPill.setBackgroundResource(R.drawable.pill_unselected);
-                autoPlayPill.setTextColor(0xFFCCCCCC);
-            }
-        });
-    }
-
-    public void setAutoPlay(boolean enabled) {
-        autoPlay = enabled;
-        renderAutoPlay();
-    }
-
-    public boolean isAutoPlay() { return autoPlay; }
 
     public void placeBottomLeft(int screenWidth, int screenHeight) {
         this.screenW = screenWidth;

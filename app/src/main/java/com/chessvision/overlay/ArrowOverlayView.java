@@ -28,7 +28,7 @@ public class ArrowOverlayView extends View {
 
     private final List<Arrow> arrows = new ArrayList<>();
     private Rect boardBounds;
-    private int boardFrameColor = 0x6600C853;
+    private int boardFrameColor = 0x99C9CED8;
     private final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint head   = new Paint(Paint.ANTI_ALIAS_FLAG);
