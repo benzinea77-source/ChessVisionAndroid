@@ -48,19 +48,17 @@ import java.util.List;
 public class ScreenCaptureService extends Service {
 
     private static final String TAG = "CV/Capture";
-    private static final String CHANNEL_ID = "chessvision_capture";
+    private static final String CHANNEL_ID = "nvrl_capture";
 
     public static final String EXTRA_RESULT_CODE = "result_code";
     public static final String EXTRA_RESULT_DATA = "result_data";
     public static final String EXTRA_USER_SIDE   = "user_side";
     public static final String ACTION_STOP       = "com.chessvision.STOP";
 
-    private static final int[]   ARROW_COLORS = { 0xFF00C853, 0xFFFFB300, 0xFF29B6F6 };
+    private static final int[]   ARROW_COLORS = { 0xFFFF2D2D, 0xFFC9CED8, 0xFF8F98A6 };
     private static final float[] ARROW_WIDTHS = { 18f, 13f, 10f };
     private static final long    SAMPLE_PERIOD_MS = 500;
     private static final int     LOST_BOARD_THRESHOLD = 8;
-    private static final int     MAX_AUTO_PLAY_ATTEMPTS = 3;
-    private static final long    AUTO_PLAY_RETRY_MS = 2000L;
 
     private MediaProjection projection;
     private VirtualDisplay   virtualDisplay;
@@ -86,13 +84,9 @@ public class ScreenCaptureService extends Service {
     private int candidateRepeats;
     private Side observedStm = Side.WHITE;
     private String lastEngineFen = "";
-    private String lastEngineUci = "";
     private List<StockfishEngine.Pv> lastPvs = new ArrayList<>();
     private String lastDisplayedArrowFen = "";
     private String lastOpponentMoveText = "";
-    private String autoPlayFen = "";
-    private int autoPlayAttempts = 0;
-    private long autoPlayAt = 0L;
     private int lostBoardCount = 0;
     private boolean whiteKingSide = true, whiteQueenSide = true;
     private boolean blackKingSide = true, blackQueenSide = true;
@@ -168,7 +162,6 @@ public class ScreenCaptureService extends Service {
             if (p != null) {
                 p.placeBottomLeft(screenW, screenH);
                 p.setUserSide(userSide);
-                p.setAutoPlay(Prefs.autoPlay(getApplicationContext()));
                 p.setListener(new FloatingPanel.Listener() {
                     @Override public void onPauseToggle(boolean isPaused) {
                         paused = isPaused;
@@ -178,23 +171,10 @@ public class ScreenCaptureService extends Service {
                         } else {
                             lastEngineFen = "";
                             lastDisplayedArrowFen = "";
-                            resetAutoPlayState();
                             candidateGrid = null;
                             candidateRepeats = 0;
                             if (worker != null) worker.post(() -> drainReader());
                             panelStatus("Resumed");
-                        }
-                    }
-                    @Override public void onAutoPlayToggle(boolean enabled) {
-                        resetAutoPlayState();
-                        if (!enabled) {
-                            panelStatus("Auto play off");
-                        } else if (AutoPlayAccessibilityService.isConnected()) {
-                            panelStatus("Auto play on");
-                        } else if (AutoPlayAccessibilityService.isEnabled(getApplicationContext())) {
-                            panelStatus("Auto play on · waiting for accessibility");
-                        } else {
-                            panelStatus("Auto play needs Accessibility permission");
                         }
                     }
                     @Override public void onStop() { stopSelf(); }
@@ -216,7 +196,6 @@ public class ScreenCaptureService extends Service {
                         } else {
                             lastEngineFen = "";
                             lastDisplayedArrowFen = "";
-                            resetAutoPlayState();
                             observedStm = newSide;
                             panelStatus("Now playing " + newSide);
                         }
@@ -302,25 +281,17 @@ public class ScreenCaptureService extends Service {
         if (!white) fullmoveNumber++;
     }
 
-    private void resetAutoPlayState() {
-        autoPlayFen = "";
-        autoPlayAttempts = 0;
-        autoPlayAt = 0L;
-    }
-
     private void resetGameState() {
         resetFenHistory();
         confirmedGrid = null;
         candidateGrid = null;
         candidateRepeats = 0;
         lastEngineFen = "";
-        lastEngineUci = "";
         lastPvs = new ArrayList<>();
         lastDisplayedArrowFen = "";
         observedStm = Side.WHITE;
         currentArrows.clear();
         lastOpponentMoveText = "";
-        resetAutoPlayState();
     }
 
     private final Runnable sampleLoop = new Runnable() {
@@ -381,28 +352,24 @@ public class ScreenCaptureService extends Service {
                 boolean ok = classifier.tryBootstrap(bmp, board);
                 if (!ok) {
                     panelStatus("Show STARTING position to calibrate");
-                    OverlayService.setBoardFrameColor(0x66FFB300);
+                    OverlayService.setBoardFrameColor(0x99C9CED8);
                     return;
                 }
                 Side detected = classifier.bootstrapSide();
                 if (detected != userSide) {
                     classifier.reset();
                     panelStatus("Board shows " + detected + " — flip or change colour");
-                    OverlayService.setBoardFrameColor(0x66D32F2F);
+                    OverlayService.setBoardFrameColor(0x99E11D2A);
                     return;
                 }
-                OverlayService.setBoardFrameColor(0x6600C853);
+                OverlayService.setBoardFrameColor(0x99C9CED8);
                 confirmedGrid = startingGridFor(userSide);
                 resetFenHistory();
                 observedStm = Side.WHITE;
                 candidateGrid = null;
                 candidateRepeats = 0;
                 panelStatus("Calibrated · you play " + userSide);
-                if (observedStm == userSide) {
-                    queryEngineAndRender(board, bmp);
-                } else {
-                    panelStatus(observedStm + "'s turn — waiting");
-                }
+                queryEngineAndRender(board, bmp);
                 return;
             }
 
@@ -416,15 +383,10 @@ public class ScreenCaptureService extends Service {
                 candidateRepeats = 0;
                 classifier.commitConfirmed(confirmedGrid, bmp, board);
 
-                if (observedStm == userSide && !lastEngineFen.equals(fenOf(confirmedGrid))) {
+                if (!lastEngineFen.equals(fenOf(confirmedGrid))) {
                     queryEngineAndRender(board, bmp);
-                } else if (observedStm == userSide) {
-                    repushCurrentArrows(board);
-                    panelStatus("Your move (ready)");
-                    scheduleAutoPlay(fenOf(confirmedGrid), lastEngineUci, board);
                 } else {
-                    OverlayService.clearArrowsOnly();
-                    panelStatus(observedStm + "'s turn — waiting");
+                    repushCurrentArrows(board);
                 }
                 return;
             }
@@ -492,15 +454,7 @@ public class ScreenCaptureService extends Service {
             panelStatus((m.mover == userSide ? "You played " : "Bot played ")
                     + (detectedMove == null ? m.kind.toString() : detectedMove));
 
-            if (observedStm == userSide) {
-                queryEngineAndRender(board, bmp);
-            } else {
-                OverlayService.clearArrowsOnly();
-                currentArrows.clear();
-                lastDisplayedArrowFen = "";
-                panelStatus(observedStm + "'s turn — waiting");
-                panelEval("");
-            }
+            queryEngineAndRender(board, bmp);
         } catch (Exception e) {
             Log.w(TAG, "loop iter failed: " + e.getMessage(), e);
         } finally {
@@ -561,7 +515,7 @@ public class ScreenCaptureService extends Service {
             panelStatus("Invalid: " + v.reason);
             return;
         }
-        String fen = FenBuilder.build(confirmedGrid, classifier.bootstrapSide(), userSide,
+        String fen = FenBuilder.build(confirmedGrid, classifier.bootstrapSide(), observedStm,
                 castlingRightsFen(), enPassantTarget, halfmoveClock, fullmoveNumber);
         if (fen == null) { panelStatus("FEN build failed"); return; }
         if (fen.equals(lastEngineFen) && currentArrows != null && !currentArrows.isEmpty()) {
@@ -594,18 +548,15 @@ public class ScreenCaptureService extends Service {
             }
             lastPvs = pvs;
             lastEngineFen = fen;
-            lastEngineUci = pvs.get(0).uci;
             lastDisplayedArrowFen = fen;
             OverlayService.pushArrows(currentArrows, boardBoundsOnScreen(board));
             StockfishEngine.Pv best = pvs.get(0);
             String evalStr = best.mate
                     ? "M" + Math.abs(plyToMate(best.cp))
                     : String.format(java.util.Locale.US, "%+.2f", best.cp / 100.0);
-            String opponentPrefix = lastOpponentMoveText.isEmpty() ? ""
-                    : "BOT " + lastOpponentMoveText + "  ·  ";
-            panelEval(opponentPrefix + "YOU " + formatUci(best.uci) + "  " + evalStr);
+            String who = observedStm == userSide ? "YOUR BEST" : "BOT BEST";
+            panelEval(who + "  " + formatUci(best.uci) + "  " + evalStr);
             panelStatus("Best move ready · " + dt + " ms");
-            scheduleAutoPlay(fen, pvs.get(0).uci, board);
         } catch (Exception e) {
             lastEngineFen = "";
             currentArrows.clear();
@@ -646,60 +597,7 @@ public class ScreenCaptureService extends Service {
         OverlayService.pushArrows(currentArrows, boardBoundsOnScreen(board));
     }
 
-    // ---------- auto play ----------
-
-    /**
-     * Schedules a drag gesture for the best move when Auto Play is on.
-     * Only runs on the user's turn, only after the engine answered for the
-     * position that is still on screen, and retries a limited number of times.
-     */
-    private void scheduleAutoPlay(String fen, String uci, BoardDetector.Board board) {
-        if (paused || board == null) return;
-        if (fen == null || fen.isEmpty() || uci == null || uci.length() < 4) return;
-        if (!Prefs.autoPlay(getApplicationContext())) return;
-        if (worker == null) return;
-        if (!fen.equals(autoPlayFen)) {
-            autoPlayFen = fen;
-            autoPlayAttempts = 0;
-            autoPlayAt = 0L;
-        }
-        if (autoPlayAttempts >= MAX_AUTO_PLAY_ATTEMPTS) return;
-        long now = System.currentTimeMillis();
-        if (autoPlayAt != 0L && now - autoPlayAt < AUTO_PLAY_RETRY_MS) return;
-        if (!AutoPlayAccessibilityService.isConnected()) {
-            autoPlayAt = now;
-            panelStatus("Auto play: enable Chess Vision in Accessibility");
-            return;
-        }
-        autoPlayAt = now;
-        autoPlayAttempts++;
-        final String moveUci = uci;
-        worker.postDelayed(() -> dispatchAutoPlay(fen, moveUci), 450L);
-    }
-
-    private void dispatchAutoPlay(String fen, String uci) {
-        if (paused || confirmedGrid == null || observedStm != userSide) return;
-        if (!Prefs.autoPlay(getApplicationContext())) return;
-        if (!AutoPlayAccessibilityService.isConnected()) {
-            panelStatus("Auto play: accessibility service is off");
-            return;
-        }
-        if (!fen.equals(fenOf(confirmedGrid))) return;
-        BoardDetector.Board board = lastKnownBoard;
-        if (board == null) return;
-
-        Side persp = classifier.bootstrapSide();
-        BoardProjection proj = projectionFor(board);
-        float[] from = squareCenterOnScreen(proj, uci.charAt(0) - 'a', uci.charAt(1) - '1', persp);
-        float[] to   = squareCenterOnScreen(proj, uci.charAt(2) - 'a', uci.charAt(3) - '1', persp);
-        boolean sent = AutoPlayAccessibilityService.playMove(from[0], from[1], to[0], to[1]);
-        if (sent) {
-            String promo = uci.length() > 4 ? " · pick the promotion piece" : "";
-            panelStatus("Auto play " + formatUci(uci) + promo);
-        } else {
-            panelStatus("Auto play gesture rejected · retrying");
-        }
-    }
+    // ---------- best-move arrows ----------
 
     /** Maps board-grid cells to screen pixels for one detected board. */
     private static final class BoardProjection {
@@ -751,8 +649,9 @@ public class ScreenCaptureService extends Service {
     private char[][] repairWithMoveLogic(char[][] prev, char[][] curr) {
         if (prev == null || curr == null) return curr;
         char emptiedPiece = 0;
-        int emptiedCount = 0, filledCount = 0;
+        int emptiedCount = 0, filledCount = 0, replacedCount = 0;
         int[] filledPos = null;
+        int[] replacedPos = null;
         for (int r = 0; r < 8; r++) {
             for (int f = 0; f < 8; f++) {
                 char p = prev[r][f] == 0 ? '.' : prev[r][f];
@@ -764,10 +663,27 @@ public class ScreenCaptureService extends Service {
                 } else if (p == '.' && c != '.') {
                     filledCount++;
                     filledPos = new int[]{r, f};
+                } else {
+                    replacedCount++;
+                    replacedPos = new int[]{r, f};
                 }
             }
         }
-        if (emptiedCount == 1 && filledCount == 1 && filledPos != null) {
+        if (emptiedCount == 1 && replacedCount == 1 && filledCount == 0 && replacedPos != null) {
+            // Capture: the arriving piece must be the piece that left its square.
+            // The classifier only knows starting-position templates, so fix the type.
+            int rr = replacedPos[0], rf = replacedPos[1];
+            char arrived = curr[rr][rf];
+            if (Character.isUpperCase(arrived) == Character.isUpperCase(emptiedPiece)
+                    && arrived != emptiedPiece) {
+                boolean isPromotion = Character.toLowerCase(emptiedPiece) == 'p'
+                        && (rr == 0 || rr == 7);
+                if (!isPromotion) {
+                    curr[rr][rf] = emptiedPiece;
+                }
+            }
+        }
+        if (emptiedCount == 1 && filledCount == 1 && replacedCount == 0 && filledPos != null) {
             char arrived = curr[filledPos[0]][filledPos[1]];
             if (Character.isUpperCase(arrived) == Character.isUpperCase(emptiedPiece)
                     && arrived != emptiedPiece) {
@@ -860,7 +776,7 @@ public class ScreenCaptureService extends Service {
 
         reader = ImageReader.newInstance(captureW, captureH, PixelFormat.RGBA_8888, 4);
         virtualDisplay = projection.createVirtualDisplay(
-                "Chess VisionVD", captureW, captureH, density,
+                "NvrlVD", captureW, captureH, density,
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 reader.getSurface(), null, worker);
     }
